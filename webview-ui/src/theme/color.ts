@@ -1,14 +1,3 @@
-function getVsCodeCssColor(cssVariableName: string, defaultValue = '#cccccc') {
-    const bodyStyles = window.getComputedStyle(document.body);
-    const resolvedValue = bodyStyles.getPropertyValue(cssVariableName).trim();
-
-    if (resolvedValue && !resolvedValue.startsWith('var(')) {
-        return resolvedValue;
-    }
-
-    return defaultValue;
-}
-
 const color = {
     background: {
         default: "var(--p-bg)",
@@ -57,29 +46,6 @@ const color = {
         red: "var(--p-error)",
         yellow: "var(--p-warning)",
         cian: "var(--p-accent)",
-    },
-    graph: {
-        node: {
-            default: "deepskyblue",
-            highlight: "limegreen",
-            selected: "lightpink",
-        },
-        nodeBorder: {
-            default: "deepskyblue",
-            highlight: "forestgreen",
-            selected: "salmon",
-        },
-        link: {
-            default: "lightslategray",
-            selected: "lightpink",
-        },
-        getLabelColors: () => ({
-            background: getVsCodeCssColor("--vscode-minimapSlider-background", "rgba(121, 121, 121, 0.2)"),
-            text: getVsCodeCssColor("--vscode-editor-foreground", "#cccccc"),
-        }),
-        svg: {
-            background: "var(--vscode-editor-background, #1f1f1f)",
-        },
     },
 };
 

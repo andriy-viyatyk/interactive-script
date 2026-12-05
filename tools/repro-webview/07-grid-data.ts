@@ -41,11 +41,12 @@ for (const fileName of fixtureNames) {
         const second = parse(serialized, "json", { withColumns: false, delimiter: ",", allRows: true });
         assert.deepEqual(second.rows, first.rows, `${fileName}: JSON rows round-trip`);
         assert.deepEqual(second.columns.map((column) => column.key), first.columns.map((column) => column.key), `${fileName}: JSON columns round-trip`);
-    } else if (fileName.endsWith(".json")) {
-        // The graph fixture is intentionally outside the grid editor's tabular JSON contract.
-        assert.throws(() => parse(content, "json", { withColumns: false, delimiter: "," }), { message: "Not tabular JSON" });
+    } else {
+        throw new Error(`Unexpected grid-data fixture: ${fileName}`);
     }
 }
+// An object that holds arrays, such as a nodes/links document, is not tabular (B6).
+assert.throws(() => parse(JSON.stringify({ nodes: [{ id: "a" }], links: [] }), "json", { withColumns: false, delimiter: "," }), { message: "Not tabular JSON" });
 
 console.log("== CSV parser, writer and accepted differences ==");
 const headerOnly = parse("name,age\n", "csv", { withColumns: true, delimiter: "," });

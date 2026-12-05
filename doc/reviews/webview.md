@@ -278,6 +278,6 @@ Each output item has its own `ErrorBoundary` (`OutputItem.tsx:148-150`), so one 
 the error instead of breaking the panel. The three views are lazily imported per `viewType` (`App.tsx`), so the
 graph code never loads for the Script UI. `ForceGraphModel` deep-copies the graph before d3 mutates it
 (`ForceGraphModel.ts:41-45`), which avoids the immer-freeze trap, and it removes its resize listener and stops the
-simulation on unmount (`ForceGraph.tsx:21-27`). Paste tiling and expansion (`CopyPasteModel.ts:47-129`) match
+simulation on unmount (`ForceGraph.tsx:21-27`) (graph view removed in EPIC-008). Paste tiling and expansion (`CopyPasteModel.ts:47-129`) match
 `documentation/grid.md` exactly. `detectColumns`' sampling (first 200, last 200, 600 in between) is a sensible
 trade-off, and the host sets `retainContextWhenHidden`, so the grid keeps its state when its tab is hidden.

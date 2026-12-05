@@ -14,7 +14,7 @@
 A VS Code extension (Marketplace: `andriy-viyatyk.interactive-script`) that gives scripts an interactive UI. A JS/TS,
 Python or PowerShell script runs as a child process; it writes JSON commands to stdout, the extension forwards them to
 a webview (the **Script UI** panel), and the user's answers go back on stdin. The same webview also hosts a grid
-editor for `*.grid.json` / `*.grid.csv` and a force-graph view for `*.fg.json`.
+editor for `*.grid.json` / `*.grid.csv`.
 
 Four shipped artifacts, versioned separately:
 
@@ -38,7 +38,7 @@ shared/              protocol: command types used by the host, the webview and t
 shared_internal/     host ↔ webview messages for the grid editor
 webview-ui/          the webview, builds into ../media. src/main.ts is the framework-free entry: it reads appInput,
                      receives the grid document and dispatches per view type (one table entry each). Grid/JSON uses
-                     the framework-free src/views/grid-editor/; the graph view (React) is removed in phase 7, and Script UI
+                     the framework-free src/views/grid-editor/; the Script UI
                      with its three grids stays React through phase 8, loaded via src/react-root.tsx. src/ui/ is the
                      vanilla kit (View, h, icons, controls on av-grid; a dev-only gallery at `npm start` +
                      ?gallery=1&theme=dark|light|high-contrast). src/theme.css maps VS Code theme variables to

@@ -153,6 +153,12 @@ responsive, Dark+ / Light+ / High Contrast screenshots look right, and the grid 
 
 ## Phase 7 — Remove the graph view
 
+**Done in [EPIC-008](epics/EPIC-008.md) (2026-12-05).** The `*.fg.json` selector, the host's `graphInput`, the webview's
+GraphView, ForceGraph, graph detection, graph colors and mock data, `d3` and `@types/d3` (38 installed packages), and the
+graph fixture are gone. An `*.fg.json` opens in VS Code's text editor. A graph-shaped `*.grid.json` gets the grid
+editor's "Not tabular JSON" error. VSIX 349.5 → 323.4 KB (32 → 29 files). Webview assets 294.9 → 269.4 KB gzipped
+(15 → 12 files). The entry is 4.7 KB, the grid editor 86.6 KB, the Script UI 155.2 KB.
+
 User decision (2026-12-05): the `*.fg.json` force graph view was experimental and never documented. Persephone has a
 force-graph board for this (usable from vscode-persephone-boards), so Interactive Script drops it instead of porting it.
 

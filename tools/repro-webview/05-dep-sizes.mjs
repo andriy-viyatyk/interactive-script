@@ -16,7 +16,6 @@ const entries = {
   "moment": `import moment from "moment"; console.log(moment);`,
   "av-grid CSV helpers": `import { csvToRecords, recordsToCsv } from "av-grid"; console.log(csvToRecords, recordsToCsv);`,
   "uuid v4": `import { v4 } from "uuid"; console.log(v4);`,
-  "d3 (full namespace, as ForceGraphModel imports it)": `import * as d3 from "d3"; console.log(d3);`,
 };
 for (const [name, contents] of Object.entries(entries)) {
   const r = await build({ stdin: { contents, resolveDir: process.cwd(), loader: "js" }, bundle: true, minify: true, write: false, format: "esm",

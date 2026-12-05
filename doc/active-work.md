@@ -15,7 +15,6 @@ Overview of active and planned epics and tasks.
 
 Roadmap phases, not yet split into epics and tasks:
 
-- [ ] [Phase 7 — Remove the graph view](roadmap.md#phase-7--remove-the-graph-view)
 - [ ] [Phase 8 — Script UI output view, framework-free](roadmap.md#phase-8--script-ui-output-view-framework-free-migration-steps-56)
 
 ---

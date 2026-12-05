@@ -15,15 +15,9 @@ export async function mockData() {
         const data = await response.text();
         const jsonData = parseJson(data);
 
-        const graphResponse = await fetch("/mock/miserables.json"); // graph.json
-        if (!graphResponse.ok) {
-            return;
-        }
-        const graphData = await graphResponse.json();
-
         // mock input data
         const appInput: WebViewInput = {
-            viewType: "grid", // "grid" | "output" | "graph"
+            viewType: "grid", // "grid" | "output" | "json"
             gridInput: {
                 jsonData: jsonData?.slice(0, 10),
                 gridColumns: jsonData ? [
@@ -44,13 +38,6 @@ export async function mockData() {
                 title: "[test.ts]",
                 filePath: "d:/projects/interactive-script/test/test.ts",
                 withHeader: true,
-            },
-            graphInput: {
-                jsonData: graphData,
-                graphTitle: [
-                    "Test ",
-                    { text: "Graph", styles: { color: "blue" } },
-                ],
             },
         };
         window.appInput = appInput;

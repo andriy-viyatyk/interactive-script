@@ -2,6 +2,27 @@
 
 Completed epics, newest first.
 
+## EPIC-008 — [Remove the graph view (roadmap phase 7)](EPIC-008.md)
+
+**Completed 2026-12-05.** Planned, implemented and verified by Claude without Codex: the removal was mechanical and
+small. No version bumps, no release, nothing pushed.
+
+- [x] [US-028: Remove the graph view](../tasks/US-028-remove-graph-view/README.md)
+  - Removed: the `*.fg.json` selector, `graphInput` and the `"graph"` view type, GraphView, ForceGraph, the graph
+    detection, `color.graph`, the `--p-graph-*` tokens, the graph mock and fixture, and `d3` with `@types/d3`.
+  - An `*.fg.json` opens in VS Code's text editor. A graph-shaped `*.grid.json` gets "Not tabular JSON".
+  - The review reports mark the graph items as dropped and keep their history.
+
+Results:
+- **VSIX** 349.5 → 323.4 KB (32 → 29 files).
+- **Webview assets** 294.9 → 269.4 KB gzipped (15 → 12 files). The 139 KB graph view load is gone.
+
+Verified:
+- the repo grep (only unrelated hits);
+- every `ci.yml` step locally;
+- the isolated test instance (`epic8`): an `*.fg.json` opens as text, the grid editor renders the JSON and CSV
+  fixtures, and the JS, Python and PowerShell demos run.
+
 ## EPIC-007 — [Grid editor on av-grid, framework-free (roadmap phase 6)](EPIC-007.md)
 
 **Completed 2026-12-05.** Planned and implemented by Codex (plans on Terra, implementation on Luna); led, reviewed and

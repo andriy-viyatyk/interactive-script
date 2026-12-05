@@ -173,7 +173,7 @@ Measured with `tools/repro-webview/05-dep-sizes.mjs` (each dependency bundled al
 |---|---|---|
 | Grid editor | entry 111 + shared grid chunk 72 + GridView 57 ≈ **240 KB** | av-grid 74 (CSS included, `dist/av-grid.js`) + app ≈ 15-20 ≈ **90-95 KB** |
 | Script UI panel | entry 111 + shared 72 + OutputView 10 ≈ **193 KB**, +35 on the first date dialog | ≈ 20 KB without grids; +74 when the first grid command arrives (load av-grid with `import()` from the entry factory) |
-| Graph view | entry 111 + GraphView 24 ≈ **135 KB** | ≈ 30 KB (d3 parts + view) |
+| Graph view | entry 111 + GraphView 24 ≈ **135 KB** | ≈ 30 KB (d3 parts + view) *(dropped in EPIC-008: the graph view was removed, not ported)* |
 
 Where the weight comes from today: react + react-dom 57, `react-dom/server` 53 (only for "Copy formated", R3),
 react-datepicker 47, csv-parse/stringify 22, moment 20, react-tooltip 16, react-dnd 15, emotion 14, floating-ui 10,
@@ -244,7 +244,7 @@ JSON + error fallback.
 |---|---|---|---|
 | Foundation (§4.2 + controls + `theme.css` + entry dispatcher replacing `main.tsx`/`App.tsx`) | `controls/` 2,450, `common/` 591, `theme/` 825, `dialogs/` 206 | rewrite as the kit above, mostly from av-grid parts | 2-3 d |
 | **Grid editor** (G1, G1a, G2) | `components/GridView/` 1,059 + grid | `GridViewModel` mostly kept (drop immer, add R2 pipeline); toolbar; CSV options and Edit Columns in `Popover`s (Edit Columns is itself an av-grid); copy/save menus | 3-4 d |
-| **GraphView** | 78 + `ForceGraph` 595 | replace the 43-line React shell and `TComponentModel` props; canvas code unchanged | 0.5-1 d |
+| **GraphView** | 78 + `ForceGraph` 595 | replace the 43-line React shell and `TComponentModel` props; canvas code unchanged *(dropped in EPIC-008: the graph view was removed, not ported)* | 0.5-1 d |
 | **Script UI / OutputView** | 2,684 (18 command views, 1,723 lines) | `OutputModel` (array + `Map` index, per-item UI state), list on `MeasuredRowGrid`, entry factory map `command → view` (Persephone's `log-entry-view-factories.ts` shape), 18 entry views; G3-G5 on av-grid | 5-7 d |
 | Cleanup and verification | — | remove dependencies and eslint react plugins; dev-instance pass in Dark+, Light+, HC; every demo script in `demo/` and `python_demo/` | 1-2 d |
 
@@ -267,7 +267,8 @@ JSON + error fallback.
 | `tinycolor2`, `@types/tinycolor2` | none (unused today) |
 | dev: `@vitejs/plugin-react`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, `@types/react*` | none |
 
-Kept: `d3` (import only `d3-force`, `d3-zoom`, `d3-drag`, `d3-selection`), `av-grid`.
+Kept: `d3` (import only `d3-force`, `d3-zoom`, `d3-drag`, `d3-selection`), `av-grid`. *(`d3` and `@types/d3` were removed in
+EPIC-008 with the graph view.)*
 
 ### 4.5 Recommended order, and why
 
@@ -281,7 +282,7 @@ Reasons:
 2. Putting av-grid into the *React* GridView first means writing integration (state echo, focus, filters provider
    replacement) that is thrown away a week later. The vanilla grid editor needs the same av-grid integration plus
    about two days of controls, and those controls are reused by every later view.
-3. The grid editor carries all the data-loss bugs and most of the value; GraphView is nearly free; OutputView is
+3. The grid editor carries all the data-loss bugs and most of the value; GraphView is nearly free (dropped in EPIC-008); OutputView is
    the largest and riskiest, so it goes last, when the kit is proven.
 4. `av-grid/react` costs nothing to write (it ships with av-grid). If OutputView has to wait, G3-G5 can still move to
    av-grid so that `controls/AVGrid/` can be deleted early.
@@ -294,7 +295,7 @@ Reasons:
 | 1 | Add `av-grid@2.14.1`; add `theme.css` with the `--p-*` table per `body.vscode-*`; move `detectColumns` and the content pipeline (R2) to framework-free `grid-data.ts` using av-grid's csv | `package.json`, `src/theme.css`, `src/grid-data.ts` | `npm run build`; node script round-trips the fixtures |
 | 2 | Foundation kit: `View`, `h`, icons, `renderUiText`, Button/TextField/TextArea/Checkbox/Radio/ComboSelect/Menu/Popover wrappers; vanilla `main.ts` dispatcher that still lazy-loads the React `OutputView`/`GraphView` | `src/ui/*`, `src/main.ts`, `src/App.tsx` (shrinks to the React fallback) | Script UI and graph unchanged in the dev instance |
 | 3 | **Vanilla grid editor on av-grid** (G1, G1a, G2): toolbar, search, count, filter bar, CSV options, Edit Columns, copy/save menus, microtask save | `components/GridView/*` → `views/grid-editor/*` | dev instance: edit/paste/undo/outside change on JSON and CSV fixtures; 100k-row JSON; Dark+/Light+/HC screenshots; grid editor no longer loads React chunks |
-| 4 | Vanilla GraphView | `components/GraphView/*`, `controls/ForceGraph/ForceGraph.tsx` | open an `*.fg.json` |
+| 4 | ~~Vanilla GraphView~~ *(dropped in EPIC-008: the graph view was removed, not ported)* | `components/GraphView/*`, `controls/ForceGraph/ForceGraph.tsx` | open an `*.fg.json` |
 | 5a | *(optional bridge)* G3-G5 to `av-grid/react` inside the React OutputView; delete `controls/AVGrid/` | 3 command files | demo scripts `ui.show.gridFromJsonArray`, `ui.dialog.selectRecord`, `ui.dialog.gridInput` |
 | 5 | Vanilla OutputView: `OutputModel`, `MeasuredRowGrid` list, entry factory, 18 entry views (G3-G5 on vanilla av-grid), per-entry error fallback | `components/OutputView/*` → `views/output/*` | every script in `demo/` and `python_demo/`; 10k-line log loop stays responsive (B8) |
 | 6 | Delete React, Emotion and the dependencies in §4.4; delete `controls/RenderGrid/`, `common/classes/*`, `dialogs/*`; update eslint config | `package.json`, `eslint.config.js`, folders | `npm run build`, bundle sizes vs §3.4 |

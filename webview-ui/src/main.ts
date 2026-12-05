@@ -24,7 +24,6 @@ async function loadReactView(loadView: () => Promise<ReactViewModule>): Promise<
 const dispatch: Record<WebViewType, ViewLoader> = {
     grid: () => import("./views/grid-editor/GridEditorView").then((module) => module.mountGridEditor),
     json: () => import("./views/grid-editor/GridEditorView").then((module) => module.mountGridEditor),
-    graph: () => loadReactView(() => import("./components/GraphView/GraphView")),
     output: () => loadReactView(() => import("./components/OutputView/OutputView")),
 };
 
@@ -53,9 +52,7 @@ async function start(): Promise<void> {
         const appInput = window.appInput;
         if ((appInput?.viewType === "grid" || appInput?.viewType === "json") && appInput.gridInput) {
             window.initialDocument = await receiveInitialDocument();
-            appInput.viewType = window.initialDocument.viewKind === "graph"
-                ? "graph"
-                : window.initialDocument.isCsv ? "grid" : "json";
+            appInput.viewType = window.initialDocument.isCsv ? "grid" : "json";
         }
     }
 

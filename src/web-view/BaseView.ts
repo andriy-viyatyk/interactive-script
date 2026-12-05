@@ -166,9 +166,6 @@ export class BaseView {
                 title: webViewInput.outputInput.title,
                 filePath: webViewInput.outputInput.filePath,
             } : undefined,
-            graphInput: webViewInput.graphInput ? {
-                graphTitle: webViewInput.graphInput.graphTitle,
-            } : undefined,
         };
         const jsonStr = JSON.stringify(metadata).replace(/</g, "\\u003c");
         const nonce = randomBytes(16).toString("base64");

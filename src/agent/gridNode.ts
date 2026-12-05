@@ -57,7 +57,7 @@ export function createGridNode(): IAiVisible & Record<string, unknown> {
             kind: "Grid",
             summary: "Open workspace JSON or CSV files in the grid editor, or show data in an untitled grid.",
             overview: "grid.open(file) opens a workspace .json or .csv in the custom grid editor. grid.show(data, options?) opens a new unsaved .grid.json document.",
-            help: "open(file) accepts regular workspace files ending in .json or .csv, including .grid.json, .grid.csv and .fg.json. It uses the custom Interactive Script grid editor. show(data, options?) accepts an array of plain objects and an optional {title: string}; the whole serialized call args must fit the adapter's 100,000 UTF-8 byte limit. It opens a new untitled grid document and writes nothing to disk unless the user saves it. Repeated titles receive distinct untitled names.",
+            help: "open(file) accepts regular workspace files ending in .json or .csv, including .grid.json and .grid.csv. It uses the custom Interactive Script grid editor. show(data, options?) accepts an array of plain objects and an optional {title: string}; the whole serialized call args must fit the adapter's 100,000 UTF-8 byte limit. It opens a new untitled grid document and writes nothing to disk unless the user saves it. Repeated titles receive distinct untitled names.",
             members: [
                 { name: "open", kind: "method", summary: "Open a workspace JSON or CSV file in the grid editor.", signature: "open(file)" },
                 { name: "show", kind: "method", summary: "Show object rows in a new untitled grid.", signature: "show(data, options?)" },

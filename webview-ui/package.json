@@ -15,7 +15,6 @@
     "@floating-ui/react": "^0.27.8",
     "av-grid": "^2.14.1",
     "clsx": "^2.1.1",
-    "d3": "^7.9.0",
     "immer": "^10.1.1",
     "react": "^19.0.0",
     "react-datepicker": "^8.3.0",
@@ -29,7 +28,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",
-    "@types/d3": "^7.4.3",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
