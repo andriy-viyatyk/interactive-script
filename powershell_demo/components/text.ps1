@@ -1,14 +1,15 @@
 . "$PSScriptRoot\..\interactive-script-ps.ps1"
 
-$ui.text("Text output methods:");
-$ui.log("");
+$ui.clear()
+$ui.text("Text output methods:")
+$ui.log("Plain text remains a string payload.")
+$ui.info(@{ text = "Styled hashtable"; styles = @{ color = "cyan"; fontWeight = "bold" } })
+$styledObject = [PSCustomObject]@{ text = "Styled PSCustomObject"; styles = @{ color = "yellow"; fontStyle = "italic" } }
+$ui.success($styledObject)
+$ui.warn(@("Array ", @{ text = "with a styled segment"; styles = @{ textDecoration = "underline" } }))
+$ui.error(@(@{ text = "single object in an array"; styles = @{ color = "lime" } }))
 
-$ui.text("ui.text()");
-$ui.log("ui.log()");
-$ui.info("ui.info()");
-$ui.success("ui.success()");
-$ui.warn("ui.warn()");
-$ui.error("ui.error()");
-
-$ui.log("");
-$ui.text("The difference of this methods are only in base color");
+# The VS Code Script UI output channel is separate from the Script UI panel.
+$ui.output_append("Output channel text before clear")
+$ui.output_clear()
+$ui.output_append("Output channel text after clear")

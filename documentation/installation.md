@@ -27,8 +27,9 @@ on `PATH`, then Node.js native type stripping when Node is 22.18+, 23.6+ or newe
 TypeScript syntax, ignores `tsconfig.json`, and may require explicit import extensions; it does not support every
 feature handled by ts-node. `tsNodeArgs` apply only to ts-node and `nodeArgs` only to Node. `NODE_OPTIONS` or `nodeArgs`
 can disable type stripping, and selection does not guarantee every script will run. ts-node itself requires Node.
-With native Node, the current `interactive-script-js` release must be imported as
-`import pkg from "interactive-script-js"; const ui = pkg.default;` (a plain `import ui from ...` works with ts-node).
+With native Node, the currently published `interactive-script-js` 1.0.7 must be imported as
+`import pkg from "interactive-script-js"; const ui = pkg.default;`. The build in this repository supports
+`import ui from "interactive-script-js"` directly.
 Node also prints a `MODULE_TYPELESS_PACKAGE_JSON` warning for a `.ts` file with `import` syntax unless the nearest
 `package.json` has `"type": "module"`.
 Restart VS Code after changing `PATH`. PowerShell prefers `pwsh`, then uses `powershell.exe` on Windows.

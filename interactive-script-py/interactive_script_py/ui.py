@@ -16,7 +16,7 @@ from .commands.inline_text import inlineTextInput
 from .commands.inline_date import inline_date_input
 from .commands.output_grid import grid_from_list, GridDataParam
 from .commands.output_progress import progress, ProgressDataParam
-from .commands.output_text import text_block, TextDataParam
+from .commands.output_text import TextDataParam
 from .commands.window_show_grid import show_grid
 from .commands.window_show_text import show_text, WindowTextDataParam
 from .commands.console import subscribeError, subscribeLog
@@ -28,9 +28,11 @@ from .commands.file_save import file_save, FileSaveDataParam
 from .commands.file_show_open import file_show_open, FileShowOpenDataParam
 from .commands.file_show_open_folder import file_show_open_folder, FileShowOpenFolderDataParam
 from .commands.file_show_save import file_show_save, FileShowSaveDataParam
+from .commands.ping import ping as ping_command
 from .response_handler import send, response_handler
 from .objects.styled_text import StyledLogCommand
 from .objects.progress import Progress
+from .objects.text_block import TextBlock, create_text_block
 
 class DialogNamespace:
     async def confirm(self, text: Union[UiText, ConfirmDataParam]) -> str:
@@ -72,8 +74,8 @@ class ShowNamespace:
     def progress(self, params: Union[UiText, ProgressDataParam]):
         return Progress(send(progress(params)))
     
-    def text_block(self, params: Union[str, TextDataParam]):
-        return send(text_block(params))
+    def text_block(self, params: Union[str, TextDataParam]) -> TextBlock:
+        return create_text_block(params)
     
 class WindowNamespace:
     def show_grid(self, params: Union[List[Any], GridDataParam]):
@@ -88,7 +90,7 @@ class OnNamespace:
             message = cast(OutputCommand, message)
             if hasattr(message, "data") and isinstance(message.data, str):
                 callback(message.data)
-        unsubscribe = response_handler.subscribe(subscribeLog(), wrapper)
+        unsubscribe = response_handler.subscribe(subscribeLog(), wrapper, "log")
         return unsubscribe
     
     def console_error(self, callback: Callable[[str], None]):
@@ -96,7 +98,7 @@ class OnNamespace:
             message = cast(OutputCommand, message)
             if hasattr(message, "data") and isinstance(message.data, str):
                 callback(message.data)
-        unsubscribe = response_handler.subscribe(subscribeError(), wrapper)
+        unsubscribe = response_handler.subscribe(subscribeError(), wrapper, "error")
         return unsubscribe
     
 class OutputNamespace:
@@ -150,6 +152,9 @@ class FileNamespace:
 
 
 class UiNamespace:
+    async def ping(self) -> ViewMessage:
+        return await response_handler.send(ping_command())
+
     def clear(self):
         return send(clear())
     def text(self, text: UiText) -> StyledLogCommand:

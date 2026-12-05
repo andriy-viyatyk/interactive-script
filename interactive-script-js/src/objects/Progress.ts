@@ -49,12 +49,14 @@ export class Progress {
         this.sendUpdate();
     }
 
-    conpleteWhenPromise = (promise: Promise<any>, completeText?: UiText) => {
+    completeWhenPromise = (promise: Promise<any>, completeText?: UiText) => {
         promise.finally(() => {
             this.completed = true;
-            if (completeText !== undefined) {
-                this.label = completeText;
-            }
+            if (completeText !== undefined) this.label = completeText;
         });
     }
+
+    /** @deprecated Use completeWhenPromise. */
+    conpleteWhenPromise = (promise: Promise<any>, completeText?: UiText) =>
+        this.completeWhenPromise(promise, completeText);
 }

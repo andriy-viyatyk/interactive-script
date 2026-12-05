@@ -22,12 +22,24 @@ async function handleConsoleDemo() {
     );
     if (doHandle === "Yes") {
         ui.output.clear();
-        ui.on.consoleLog((message) => {
+        const logSub = ui.on.consoleLog((message) => {
+            console.log("consoleLog callback:", message);
             ui.output.append(message);
         });
-        ui.on.consoleError((message) => {
+        const errorSub = ui.on.consoleError((message) => {
+            console.error("consoleError callback:", message);
             ui.output.append(message);
         });
+        const proc = annoyingProcess();
+        await wait(3000);
+        logSub.unsubscribe();
+        errorSub.unsubscribe();
+        // stderr is a separate pipe: give the extension a moment to process the unsubscribe before writing to it.
+        await wait(200);
+        console.log("stdout restored after unsubscribe");
+        console.error("stderr restored after unsubscribe");
+        await proc;
+        return;
     }
     const proc = annoyingProcess();
     await wait(1000);

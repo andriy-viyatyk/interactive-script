@@ -1,6 +1,7 @@
 import { v4 } from "uuid";
 
 export type Command =
+    | "hello"
     | "view.ready"
     | "script.start"
     | "script.stop"
@@ -33,6 +34,8 @@ export type Command =
     | "window.text"
     | "on.console.log"
     | "on.console.error"
+    | "off.console.log"
+    | "off.console.error"
     | "file.open"
     | "file.save"
     | "file.openFolder"

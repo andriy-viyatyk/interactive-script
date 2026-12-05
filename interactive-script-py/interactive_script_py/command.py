@@ -8,11 +8,15 @@ from uuid import uuid4
 
 command_line = "[>-command-<]"
 
+# Keep aligned with shared/protocol.ts.
+PROTOCOL_VERSION = 2
+
 Command = Literal[
     "unknown",
     "view.ready",
     "script.start",
     "script.stop",
+    "hello",
     "ping",
     "clear",
     "output",
@@ -42,6 +46,8 @@ Command = Literal[
     "window.text",
     "on.console.log",
     "on.console.error",
+    "off.console.log",
+    "off.console.error",
     "file.open",
     "file.save",
     "file.openFolder",
@@ -72,6 +78,12 @@ UiText = Union[str, List[UiTextBlock]]
 DataT = TypeVar("DataT")
 
 @dataclass
+class HelloData:
+    protocol: int
+    library: Literal["js", "python", "powershell"]
+    version: str
+
+@dataclass
 class ViewMessage:
     command: Command = "unknown"
     commandId: str = field(default_factory=lambda: str(uuid4()))
@@ -95,3 +107,9 @@ class ViewMessage:
         self.command = data.get("command", "")
         self.commandId = data.get("commandId", "")
         self.isEvent = data.get("isEvent", False)
+
+
+@dataclass
+class HelloCommand(ViewMessage):
+    command: Command = "hello"
+    data: HelloData = field(default_factory=lambda: HelloData(PROTOCOL_VERSION, "python", "unknown"))

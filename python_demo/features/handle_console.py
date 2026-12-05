@@ -30,8 +30,18 @@ async def handle_console_demo():
         def on_stderr(message):
             ui.output.append(message)
 
-        ui.on.console_log(on_stdout)
-        ui.on.console_error(on_stderr)
+        unsubscribe_log = ui.on.console_log(on_stdout)
+        unsubscribe_error = ui.on.console_error(on_stderr)
+        proc_thread = annoying_process()
+        await wait(3000)
+        unsubscribe_log()
+        unsubscribe_error()
+        # stderr is a separate pipe: give the extension a moment to process the unsubscribe before writing to it.
+        await wait(200)
+        print("stdout restored after unsubscribe", flush=True)
+        print("stderr restored after unsubscribe", file=sys.stderr, flush=True)
+        proc_thread.join()
+        return
 
     proc_thread = annoying_process()
     await wait(1000)

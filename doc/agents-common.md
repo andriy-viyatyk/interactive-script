@@ -74,6 +74,9 @@ change by running it:
   `DEV_INSTANCE=<name> DEV_CDP_PORT=<port> DEV_INSPECT_PORT=<port>`. Always `stop` the instance when done.
 - **Repro scripts** in `tools/repro/` and `tools/repro-webview/` (see the review reports for how each is run). A fix
   for a reviewed bug is done when its repro passes.
+- **Old libraries**: a protocol change must keep the published libraries working; `tools/repro/compat/README.md`
+  installs npm/PyPI 1.0.7 and the PowerShell 1.0.1 file and runs scripts written for them.
+  `tools/repro/ps-parity/ps-parity.mjs` compares the PowerShell library's commands with the pre-EPIC-003 file.
 - **Demos**: the scripts in `demo/`, `python_demo/` and `powershell_demo/` exercise every command.
 
 ## Task workflow (IMPORTANT)
@@ -163,7 +166,11 @@ intermediate releases. Releasing and publishing is always the user's decision.
   the JS, Python and PowerShell libraries, `documentation/api.md` and a demo. Keep field names identical across
   libraries.
 - **Backward compatibility:** published libraries talk to whatever extension version the user has. Do not rename or
-  remove a command or field without a compatibility path.
+  remove a command or field without a compatibility path. Each library sends a one-way `hello` with its protocol
+  version before its first command; when libraries start sending something an older extension does not understand,
+  raise `PROTOCOL_VERSION` in `shared/protocol.ts` and the matching constants in the Python and PowerShell libraries
+  (`node tools/protocol-check.mjs` compares them), and the extension warns about a library newer than itself. A new
+  command must stay harmless on an old extension, which forwards unknown commands to the webview.
 - **Windows first:** most users run on Windows. Paths with spaces and non-ASCII text are normal input; never build a
   shell command line from a file name.
 - **Webview direction:** new webview code follows the roadmap target (framework-free TypeScript, av-grid, static CSS

@@ -25,7 +25,7 @@ async function progressDemo() {
     ui.log("You can also use progress with a promise:");
     const promise = new Promise((resolve) => setTimeout(resolve, 5000));
     progress = ui.show.progress("Will be completed in 5 seconds...");
-    progress.conpleteWhenPromise(promise, styledText("Done.").color("palegreen").value);
+    progress.completeWhenPromise(promise, styledText("Done.").color("palegreen").value);
     await promise;
 
     ui.log("");

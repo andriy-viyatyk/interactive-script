@@ -17,6 +17,7 @@ import inputGrid from './input-grid';
 import viewReady from './view-ready';
 import script from './script';
 import onConsole from './on-console';
+import offConsole from './off-console';
 import output from './output';
 import inlineConfirm from './inline-confirm';
 import inlineText from './inline-text';
@@ -48,6 +49,7 @@ const commands = {
     viewReady,
     script,
     onConsole,
+    offConsole,
     output,
     inputSelect,
     inlineConfirm,

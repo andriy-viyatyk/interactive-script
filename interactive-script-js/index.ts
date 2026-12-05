@@ -245,7 +245,7 @@ const ui = {
                 if (response.data) {
                     callback(response.data);
                 }
-            });
+            }, commands.offConsole.log, "log");
             return subscription;
         },
         consoleError: (callback: (message: string) => void) => {
@@ -254,7 +254,7 @@ const ui = {
                 if (response.data) {
                     callback(response.data);
                 }
-            });
+            }, commands.offConsole.error, "error");
             return subscription;
         },
     },
@@ -336,3 +336,7 @@ const ui = {
 export default ui;
 
 export { Progress, StyledText, styledText, namedColors, PackedGridArray };
+Object.defineProperty(ui, "__esModule", { value: true });
+module.exports = Object.assign(ui, {
+    default: ui, Progress, StyledText, styledText, namedColors, PackedGridArray,
+});

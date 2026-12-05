@@ -99,6 +99,4 @@ async function demoMain() {
     ui.text("Find more demo scripts in subfolders with more UI elements and more detailed.")
 }
 
-demoMain().finally(() => {
-    process.exit(0);
-});
+demoMain().catch((error) => { console.error(error); process.exitCode = 1; });

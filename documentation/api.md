@@ -66,6 +66,21 @@ This document provides a detailed reference for all available functions and comp
 
 ## API Definitions
 
+### Protocol version
+
+Each library sends a one-way message before its first ordinary command:
+
+```json
+{"command":"hello","commandId":"<id>","data":{"protocol":2,"library":"js","version":"<library version>"}}
+```
+
+Protocol 1 identifies clients from before the handshake; protocol 2 includes this `hello` command. The message is sent
+only when the library first writes a command, receives no reply, and does not keep a script alive. Importing the JS or
+Python library or dot-sourcing the PowerShell file alone emits nothing. The extension consumes hello without
+forwarding it to the webview. If the first valid hello in a run declares a higher protocol than the extension
+supports, the panel shows one informational warning asking the user to update the extension. Equal or lower versions
+do not warn. `library` is `js`, `python` or `powershell`. Older clients that send no hello cannot be checked.
+
 ### Logging & Output
 
 #### `ui.log()`, `ui.error()`, `ui.warn()`, `ui.info()`, `ui.success()`, `ui.text()` <a id="uilog"></a> <a id="uierror"></a> <a id="uiwarn"></a> <a id="uiinfo"></a> <a id="uisuccess"></a> <a id="uitext"></a>
@@ -570,7 +585,16 @@ For comprehensive examples demonstrating the usage of `ui.show.gridFromJsonArray
 
 #### `ui.show.textBlock(data: string | TextData)` <a id="uishowtextblock"></a>
 
-The `ui.show.textBlock()` method displays a formatted block of text within the "Script UI" panel. This is an **output-only** method; it is not asynchronous and does not return any response to the script. It's suitable for presenting larger chunks of text, such as logs, detailed information, or script results, in a structured and readable manner.
+The `ui.show.textBlock()` method displays a formatted block of text within the "Script UI" panel. It is suitable for presenting larger chunks of text, such as logs, detailed information, or script results, in a structured and readable manner. It returns an updatable `TextBlock` in JavaScript and Python (`ui.show.text_block()`): setting `text` or `title` resends the same `output.text` command ID and keeps the other field, so the block updates in place. The initial call sends once.
+
+```python
+block = ui.show.text_block({"text": "Starting", "title": "Job"})
+block.text = "Finished"
+block.title = "Result"
+raw = block.raw_command  # original TextCommand; command attributes also forward from block
+```
+
+The Python wrapper forwards `command`, `commandId`, `isEvent`, `data`, `to_json()` and `init()` for common raw-command use. `type(block)` is now `TextBlock`, so `isinstance(block, TextCommand)` is no longer true; use `block.raw_command` when the original command type is needed.
 
 The displayed text block features:
 * **Header and Content**: It displays an optional header (title) at the top, with the main text content presented below it.
@@ -587,7 +611,7 @@ The displayed text block features:
 
 **Returns:**
 
-* `void`: This method does not return any value and does not pause script execution. The text block is displayed as output, and the script continues running immediately.
+* `TextBlock` (JavaScript/TypeScript and Python): the block is displayed without pausing the script, and later `text` / `title` assignments update the same block.
 
 **Usage Examples:**
 For comprehensive examples demonstrating the usage of `ui.show.textBlock()`, including displaying large text and using styled titles, please refer to the [Text Block Demo Script](../demo/components/ui.show.textBlock.ts).
@@ -627,7 +651,7 @@ The returned `Progress` object has the following properties, which can be set to
 
 Each time a setter (`label`, `max`, `value`, `completed`) is used, an updated message is sent to the "Script UI" panel, causing the corresponding progress component to rerender with the new state.
 
-* `conpleteWhenPromise(promise: Promise<any>, completeText?: UiText)`: A utility method that automatically sets `completed = true` and optionally updates the `label` of the progress indicator once the provided `promise` resolves (successfully or with an error). This is convenient for tying the progress display directly to asynchronous operations.
+* `completeWhenPromise(promise: Promise<any>, completeText?: UiText)`: Automatically sets `completed = true` and optionally updates the `label` when the promise settles, whether it fulfills or rejects. The deprecated misspelling `conpleteWhenPromise()` remains as an alias.
 
 **Usage Examples:**
 For examples demonstrating how to initialize and dynamically update `ui.show.progress()`, including tracking long-running tasks and tying completion to Promises, please refer to:
@@ -837,29 +861,86 @@ For a comprehensive example demonstrating the usage of `ui.file.showSave()`, ple
 
 ### Event Subscriptions
 
-The "Interactive Script" extension provides mechanisms to subscribe to and manage console output (`stdout` and `stderr`) generated by your script or its third-party dependencies. This is particularly useful when external libraries produce a large volume of logs or warnings that might clutter the "Script UI" panel, making it harder to interact with the interactive UI elements or read relevant output.
+#### `ui.ping()` in Python <a id="uiping"></a>
 
-The extension intelligently distinguishes between its own UI command messages and other console outputs (logs, warnings, errors). When a script uses these methods to subscribe to console events, the extension will no longer print the intercepted messages directly to the "Script UI" panel. Instead, it reroutes them to the script's provided callback function, giving the script full control over how to handle this output. This helps to keep the "Script UI" panel clean and focused on interactive dialogs and structured data.
+`await ui.ping()` sends a correlated `ping` request and returns the decoded response message, matching JavaScript's `await ui.ping()`. It does not use fire-and-forget `send()`.
+
+```python
+reply = await ui.ping()
+print(reply.command)  # "ping"
+```
+
+### PowerShell client library
+
+PowerShell methods are flat `$ui` ScriptMethods. Dialog and file input methods return the complete response `data` object, including `result` and `resultButton` when present; date inputs convert a valid `result` to local `DateTime`. Logging and output methods do not wait and return no useful value. Progress methods return the stateful progress object.
+
+| Member | Data and return |
+|---|---|
+| `Log`, `Text`, `Info`, `Warn`, `Error`, `Success` | Accept a string, a `{ text, styles? }` hashtable or `PSCustomObject`, or an array of those; plain strings stay strings. No useful return. |
+| `clear()` | Clears the Script UI panel; no data and no useful return. |
+| `output_append(Message)`, `output_clear()` | Append a string to / clear the VS Code **OUTPUT** channel named Script UI; no useful return. |
+| `dialog_confirm(Message, Title, Buttons)`, `inline_confirm(Message, Buttons)` | `{message}` plus truthy title and nonempty buttons; return response data. |
+| `dialog_select_record(Title, Records, Multiple, Buttons)` | `{records,multiple}` plus nonempty title/buttons; return response data. |
+| `dialog_buttons(Buttons, BodyStyles)` | `{buttons}` plus truthy `bodyStyles`; return response data. |
+| `dialog_checkboxes(Title, Items, Buttons, BodyStyles)` | String items become `{label}` records; return response data. |
+| `dialog_radioboxes(Title, Items, Buttons, BodyStyles)` | String items remain strings; return response data. |
+| `dialog_textInput(Title, Buttons, InitialText)`, `inline_textInput(...)` | `{title}`, optional nonempty buttons and truthy initial `result`; return response data. |
+| `dialog_dateInput(Title, Buttons, InitialDate)`, `inline_dateInput(...)` | `{title}`, optional buttons and UTC ISO initial `result`; return response data with valid date result converted to local time. |
+| `dialog_gridInput(Data)` | Sends the hashtable unchanged; return response data. |
+| `inline_select(Label, Options, LabelKey, Buttons)` | `{label,options}` plus nonempty labelKey/buttons; return response data. |
+| `show_grid(Title, Data)`, `window_show_grid(Title, Data)` | `{data}` plus nonempty title; no useful return. |
+| `show_text(Title, Text)` | `{title,text}`; no useful return. |
+| `show_progress(Label, Max, Value)` | `{label,max,value,completed:false}`; returns the stateful progress object. |
+| `window_show_text(Text, Language)` | `{text}` plus nonempty language; no useful return. |
+| `file_open(CanSelectMany, Filters)`, `file_openFolder(CanSelectMany)`, `file_save(Filters)` | Empty object plus true `canSelectMany` and/or nonempty filters; return response data. |
+| `file_showOpen(Label, CanSelectMany, Filters, Buttons)`, `file_showOpenFolder(Label, CanSelectMany, Buttons)`, `file_showSave(Label, Filters, Buttons)` | Label plus applicable true/nonempty optional fields; return response data. |
+
+PowerShell has no console redirection API. It reads stdin synchronously only while waiting for a response, so redirected console callbacks would be delayed until the next dialog. `clear()` clears the Script UI panel; `output_clear()` clears the separate VS Code OUTPUT channel.
+
+```powershell
+$ui.Log('Ready')
+$ui.Log(@('Ready ', @{ text='now'; styles=@{ fontWeight='bold' } }))
+$ui.output_append('Details')
+$ui.output_clear()
+$ui.clear()
+```
+
+Console subscriptions intercept stdout and stderr lines and pass them to callbacks. Each stream has one active subscription: subscribing again to the same stream retires the previous handle, and cancelling the current handle restores ordinary panel output. Log and error subscriptions are independent.
 
 #### `ui.on.consoleLog(callback: (message: string) => void)` <a id="uionconsolelogcallback"></a>
 
 This method allows your script to subscribe to and handle messages that would typically be sent to `stdout` (e.g., via `console.log()` in JavaScript/TypeScript).
 
 * **Purpose**: To intercept and process standard console log messages generated by the script or its underlying modules.
-* **Behavior**: Once a callback is registered using this method, any subsequent `console.log` output from the script's process will *not* be displayed directly in the "Script UI" panel. Instead, the raw string content of each log message will be passed to the provided `callback` function.
+* **Behavior**: Subsequent stdout lines are passed to the callback instead of being displayed directly in the Script UI panel.
 * **Parameters**:
     * `callback: (message: string) => void`: A function that will be called with the intercepted log message as a string argument.
-* **Returns**: An object representing the subscription. This object can be used to manage the subscription (e.g., to unsubscribe later, though the specific method for unsubscribing is not detailed in the provided definition).
+* **Returns**: A subscription handle with an idempotent `.unsubscribe()` method.
 
 #### `ui.on.consoleError(callback: (message: string) => void)` <a id="uionconsoleerrorcallback"></a>
 
 This method is analogous to `ui.on.consoleLog()`, but it specifically handles messages sent to `stderr` (e.g., via `console.error()` or `console.warn()` in JavaScript/TypeScript).
 
 * **Purpose**: To intercept and process console error and warning messages generated by the script or its dependencies.
-* **Behavior**: Similar to `consoleLog`, once a callback is registered, `console.error` and `console.warn` outputs will be rerouted from the "Script UI" panel to the provided `callback` function.
+* **Behavior**: Subsequent stderr lines are passed to the callback instead of being displayed directly in the Script UI panel.
 * **Parameters**:
     * `callback: (message: string) => void`: A function that will be called with the intercepted error/warning message as a string argument.
-* **Returns**: An object representing the subscription.
+* **Returns**: A subscription handle with an idempotent `.unsubscribe()` method.
+
+Python `ui.on.console_log(callback)` and `ui.on.console_error(callback)` return idempotent unsubscribe callables:
+
+```python
+unsubscribe_log = ui.on.console_log(on_log)
+unsubscribe_error = ui.on.console_error(on_error)
+unsubscribe_log()
+unsubscribe_error()
+```
+
+When either callback runs, synchronous `console.log` / `console.error` calls in JavaScript (and synchronous `print`, `sys.stdout.write` or `sys.stderr.write` in Python) are sent to the Script UI as `log.log` / `log.error` commands. This prevents callback logging from feeding back into the subscription. In JavaScript the guard ends when the callback returns; output after `await` is outside it. In Python, only writes on the callback's reader thread are guarded; unrelated threads continue writing normally. Direct Node stream writes and independently saved stream references are outside the guard.
+
+Subscribing and unsubscribing are commands on the script's stdout, while stderr is a separate pipe. A `console.error` / stderr write made immediately after `ui.on.consoleError()` or `unsubscribe()` can reach the extension before the command does and is then handled by the previous state (shown in the panel, or redirected to a callback that no longer exists). Stdout lines keep their order with the commands.
+
+The off commands require a new extension. With an older extension, local callbacks are removed but host-side redirection cannot be cancelled, so later captured output may be dropped. PowerShell intentionally has no console redirection API.
 
 **Benefits of Console Event Subscriptions:**
 

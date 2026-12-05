@@ -22,6 +22,9 @@ import { BaseView } from "../web-view/BaseView";
 import { LineReader } from "./LineReader";
 import { buildProcessSpec, killProcessTree } from "./processLaunch";
 import { handleHostCommand } from "../utils/hostCommands";
+import { isHelloCommand } from "../../shared/commands/hello";
+import { PROTOCOL_VERSION } from "../../shared/protocol";
+import { isOffConsoleCommand } from "../../shared/commands/off-console";
 
 // Output reader timing and protocol markers.
 /** Flush legacy PowerShell commands that omit their physical newline. */
@@ -50,6 +53,7 @@ export class RunningProcess extends vscode.Disposable {
     private settled = true;
     private spawnFailed = false;
     private stdinErrorReported = false;
+    private helloSeen = false;
 
     constructor(view: BaseView, callOnDispose: () => any) {
         super(callOnDispose);
@@ -371,6 +375,7 @@ export class RunningProcess extends vscode.Disposable {
         this.settled = false;
         this.spawnFailed = false;
         this.stdinErrorReported = false;
+        this.helloSeen = false;
         this.view?.messageToOutput(commands.script.start(filePath));
         this.killRequested = false;
         try {
@@ -532,7 +537,31 @@ export class RunningProcess extends vscode.Disposable {
     private handleCommand = (commandObj: any): boolean => {
         if (!commandObj?.command) return false;
 
+        if (commandObj.command === "hello") {
+            if (isHelloCommand(commandObj) && !this.helloSeen) {
+                this.helloSeen = true;
+                if (commandObj.data.protocol > PROTOCOL_VERSION) {
+                    const { library, version, protocol } = commandObj.data;
+                    this.view?.messageToOutput(commands.log.warn(
+                        `Interactive Script ${library} library ${version} uses protocol ${protocol}; update the Interactive Script extension.`
+                    ));
+                }
+            }
+            return true;
+        }
+
         if (handleHostCommand(commandObj, (response) => this.sendToProcess(response))) return true;
+
+        if (isOffConsoleCommand(commandObj)) {
+            // Clear only the subscription this off command names (same commandId); a newer one stays active.
+            const commandId = commandObj.commandId;
+            if (commandObj.command === "off.console.log") {
+                if (this.onConsoleLog?.commandId === commandId) this.onConsoleLog = undefined;
+            } else if (this.onConsoleError?.commandId === commandId) {
+                this.onConsoleError = undefined;
+            }
+            return true;
+        }
 
         if (isOnConsoleCommand(commandObj)) {
             if (isOnConsoleLogCommand(commandObj)) {

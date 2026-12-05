@@ -22,6 +22,9 @@ async def demo_main():
     ui.log("what you can do running it using 'Interactive Script' extension in VSCode:")
     ui.log("")
 
+    ping_reply = await ui.ping()
+    ui.success(f"Awaited ping reply: {ping_reply.command}; script continues.")
+
     # Output
     ui.log([{"text": "Output:", "styles": {"color": "lime"}}])
     ui.log("")

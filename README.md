@@ -13,7 +13,7 @@
 
 VS Code extensions update automatically, but client libraries must be updated manually (`npm update` or `pip install --upgrade`). **Incompatible versions may lead to unexpected behavior or breaking changes.**
 
-Please refer to the [**Version Compatibility Guide**](documentation/compatibility.md) for detailed information on matching extension and client library versions. We strongly recommend keeping your client libraries up-to-date with the extension.
+Current libraries announce their protocol version when a script starts, and the Script UI panel shows a warning when a library is newer than the extension supports. Older library versions keep working without this check. See the [**Version Compatibility Guide**](documentation/compatibility.md) for details and the version table for releases before the handshake. We strongly recommend keeping your client libraries up-to-date with the extension.
 
 ## Key Features
 
@@ -170,12 +170,16 @@ if the extension closes the script's input stream.
 
 1. Open the `powershell_demo` folder in a terminal.
 
-2. The module is included; PowerShell 7 (`pwsh`) is required.
+2. The module is included and supports Windows PowerShell 5.1 and PowerShell 7 (`pwsh`).
 
 3. Open a `.ps1` file in VS Code, open the **"Script UI"** panel, and click **"Run"**.
 
 The PowerShell module sends each command on its own line and sets console input/output encoding to UTF-8. If you
 copied an older `interactive-script-ps.ps1`, copy the current module; older copies continue to work with the extension.
+PowerShell log methods accept plain strings, styled `{ text, styles }` hashtables or `PSCustomObject` values, and arrays
+of these values. `$ui.clear()` clears the Script UI panel; flat `$ui.output_append('text')` and `$ui.output_clear()`
+write to and clear the separate VS Code OUTPUT channel. PowerShell has no console redirection: stdin is read
+synchronously only while waiting for a response, so a console callback would be delayed until the next dialog.
 
 > These demo scripts are useful for testing or exploring how to build interactive scripts using the `interactive-script-js`, `interactive-script-py`, or `interactive-script-ps.ps1` library/module.
 
@@ -302,6 +306,7 @@ APIs are similar to the JavaScript and Python versions, including:
 
 - **Logging & Output**
   - [`ui.Log()`](powershell_demo/components/text.ps1), ['ui.Error()'](powershell_demo/components/text.ps1), [`ui.Warn()`](powershell_demo/components/text.ps1), [`ui.Info()`](powershell_demo/components/text.ps1), [`ui.Success()`](powershell_demo/components/text.ps1), [`ui.Text()`](powershell_demo/components/text.ps1)
+  - [`ui.clear()`](documentation/api.md#uiclear), flat `ui.output_append('text')` and `ui.output_clear()` (separate Script UI OUTPUT channel)
 
 - **Dialogs**
   - [`ui.dialog_confirm()`](powershell_demo/components/dialog_confirm.ps1)
@@ -335,6 +340,10 @@ APIs are similar to the JavaScript and Python versions, including:
   - [`ui.file_showOpen()`](powershell_demo/components/file_showOpen.ps1)
   - [`ui.file_showOpenFolder()`](powershell_demo/components/file_showOpenFolder.ps1)
   - [`ui.file_showSave()`](powershell_demo/components/file_showSave.ps1)
+
+PowerShell dialogs and file methods return the full response data object, including `result` and `resultButton` when
+provided. `show_progress()` returns a stateful object with `GetLabel()`, `GetMax()`, `GetValue()`, `IsCompleted()`,
+`UpdateLabel()`, `UpdateMax()`, `UpdateValue()` and `Complete()`.
 
 ## Contributing
 

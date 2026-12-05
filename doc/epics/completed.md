@@ -2,6 +2,33 @@
 
 Completed epics, newest first.
 
+## EPIC-003 — [Protocol and libraries (roadmap phase 3)](EPIC-003.md)
+
+**Completed 2026-12-05.** Planned and implemented by Codex (plans on Terra, implementation on Luna); led, reviewed and
+verified by Claude. No version bumps and no release.
+
+- [x] [US-012: JS library: native ESM default import, script lifetime, `completeWhenPromise`](../tasks/US-012-js-module-and-lifetime/README.md)
+  — `module.exports` is the `ui` object (default and named imports work under ts-node, native Node `.ts`/`.mjs` and
+  `require`); stdin is unref'd when no request or subscription is pending, so scripts end after their last line;
+  `demo/index.ts` runs on plain Node 24 to exit 0; `conpleteWhenPromise` kept as a deprecated alias.
+- [x] [US-013: Library parity; table-driven PowerShell](../tasks/US-013-library-parity/README.md) — the PowerShell
+  file is one table (1,288 → 262 lines) with an identical command stream for every pre-epic member; PowerShell gains
+  `clear`, `output_append`/`output_clear` and styled log text; Python `show.text_block` returns an updatable
+  `TextBlock` and `ui.ping()` exists. No PowerShell console redirection (synchronous library, documented).
+- [x] [US-014: Protocol version handshake (`hello`) and compatibility doc](../tasks/US-014-protocol-handshake/README.md)
+  — `shared/protocol.ts` (`PROTOCOL_VERSION = 2`), one-way `hello` from each library before its first command, one
+  panel warning for a newer library, `tools/protocol-check.mjs`, `documentation/compatibility.md` rewritten around
+  the handshake (old matrix kept frozen).
+- [x] [US-015: Console redirection: `off.console.*` and the callback guard](../tasks/US-015-console-unsubscribe/README.md)
+  — `unsubscribe()` sends `off.console.log/error` with the subscription's id and output returns to the panel; output
+  written inside a callback goes to the panel instead of looping (87,075 callbacks → 1). E12.
+
+Verified with the repro scripts (new: `tools/repro/js-lifetime.mjs`, `ps-parity/`, `hello-newer.js`,
+`js-console-lifecycle.js`, `py-console-unsubscribe.py`), the published npm/PyPI 1.0.7 and PowerShell 1.0.1 libraries
+(`tools/repro/compat/`), and all demos in the isolated VS Code test instance (each task's "Verification" section).
+Left open: the epic's "Found, not in scope" (stderr ordering → backlog, unknown commands in the webview → phase 8,
+repro tooling → phase 4; PowerShell 7 and a new library on an old extension not tested).
+
 ## EPIC-002 — [Extension host refactoring (roadmap phase 2)](EPIC-002.md)
 
 **Completed 2026-12-05.** Planned and implemented by Codex (plans on the policy model, implementation on Luna); led,

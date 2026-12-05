@@ -15,7 +15,6 @@ Overview of active and planned epics and tasks.
 
 Roadmap phases, not yet split into epics and tasks:
 
-- [ ] [Phase 3 — Protocol and libraries](roadmap.md#phase-3--protocol-and-libraries)
 - [ ] [Phase 4 — Tooling and CI](roadmap.md#phase-4--tooling-and-ci)
 - [ ] [Phase 9 — Agent and board access](roadmap.md#phase-9--agent-and-board-access-runs-after-phase-4) (runs after phase 4)
 - [ ] [Phase 5 — Webview foundation](roadmap.md#phase-5--webview-foundation-migration-steps-12)

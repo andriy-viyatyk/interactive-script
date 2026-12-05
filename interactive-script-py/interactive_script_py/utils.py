@@ -30,6 +30,7 @@ from .commands.file_save import FileSaveCommand
 from .commands.file_show_open import FileShowOpenCommand
 from .commands.file_show_open_folder import FileShowOpenFolderCommand
 from .commands.file_show_save import FileShowSaveCommand
+from .commands.ping import PingCommand
 
 MESSAGE_TYPE_MAPPING: Dict[str, type[ViewMessage]] = {
     "clear": ClearCommand,
@@ -66,6 +67,7 @@ MESSAGE_TYPE_MAPPING: Dict[str, type[ViewMessage]] = {
     "file.showOpen": FileShowOpenCommand,
     "file.showOpenFolder": FileShowOpenFolderCommand,
     "file.showSave": FileShowSaveCommand,
+    "ping": PingCommand,
 }
 
 def message_to_string(message: ViewMessage) -> str:

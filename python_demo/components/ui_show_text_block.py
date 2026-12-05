@@ -7,14 +7,23 @@ async def text_block_demo():
 
     ui.log("")
     ui.text("You can show large text in a block that have options to copy and open in a new window.")
-    ui.show.text_block(longText)
+    block = ui.show.text_block(longText)
+    await asyncio.sleep(1)
+    block.text = "Updated text in the same TextBlock command."
 
     ui.log("")
     ui.text("You can also add styled title")
-    ui.show.text_block({
+    styled_block = ui.show.text_block({
         "text": "This is text block with styled title.",
         "title": styled_text("Styled Title").color("yellow").value,
     })
+    await asyncio.sleep(1)
+    styled_block.title = styled_text("Updated title").bold().color("lime").value
+    raw_command = styled_block.raw_command
+    ui.info(f"TextBlock raw command: {raw_command.command} / {raw_command.commandId}")
+
+    ping_reply = await ui.ping()
+    ui.success(f"Ping reply received: {ping_reply.command}")
 
     ui.log("")
     ui.success("End of Demo.")

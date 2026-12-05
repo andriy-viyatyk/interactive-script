@@ -9,7 +9,7 @@
 * [**API Reference**](api.md)
     * Detailed documentation for the `interactive-script-js` and `interactive-script-py` client library APIs.
 * [**Version Compatibility Guide**](compatibility.md)
-    * Crucial information on matching extension and client library versions to ensure stable operation.
+    * Protocol handshake, newer-library warnings and the frozen pre-handshake compatibility matrix.
 * [**Extension Settings**](settings.md)
     * Information on configuring the "Interactive Script" VS Code extension.
 * [**Grid Editor**](grid.md)

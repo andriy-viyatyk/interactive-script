@@ -21,3 +21,13 @@ def subscribeError() -> ConsoleCommand:
         command="on.console.error"
     )
     return message
+
+@dataclass
+class OffConsoleCommand(ViewMessage):
+    command: str = "off.console.log"
+
+def unsubscribeLog(command_id: str) -> OffConsoleCommand:
+    return OffConsoleCommand(command="off.console.log", commandId=command_id)
+
+def unsubscribeError(command_id: str) -> OffConsoleCommand:
+    return OffConsoleCommand(command="off.console.error", commandId=command_id)

@@ -1,5 +1,16 @@
 . "$PSScriptRoot\interactive-script-ps.ps1"
 
+$ui.clear()
+$ui.Log("Plain PowerShell log text")
+$ui.Info(@{ text = "Styled hashtable log"; styles = @{ color = "cyan"; fontWeight = "bold" } })
+$styledLog = [PSCustomObject]@{ text = "Styled PSCustomObject log"; styles = @{ color = "yellow"; fontStyle = "italic" } }
+$ui.Success($styledLog)
+$ui.Warn(@("A string segment ", @{ text = "and a styled segment"; styles = @{ textDecoration = "underline" } }))
+$ui.Text(@(@{ text = "Single object in an array"; styles = @{ color = "lime" } }))
+$ui.output_append("Output channel text before clear")
+$ui.output_clear()
+$ui.output_append("Output channel text after clear")
+
 $ui.text("This demo shows some features you can do with powershell and Interactive Script VSCode extension.");
 
 $progress = $ui.show_progress("Gathering services information...");

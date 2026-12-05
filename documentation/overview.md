@@ -76,9 +76,12 @@ On Windows, **Stop** and closing the separate output panel end the script's whol
 by the extension use UTF-8 stdin/stdout and unbuffered output, so `print()` appears immediately. If the extension closes
 stdin while a Python dialog or request is pending, the library raises `EOFError("Interactive Script stdin closed")`.
 
-The PowerShell module writes each command on its own line and sets console input/output encoding to UTF-8. If your
-project has an older copied `interactive-script-ps.ps1`, replace it with the current module; old copies remain
-compatible with the extension.
+The PowerShell module writes each command as one compressed JSON line and sets console input/output encoding to UTF-8.
+It supports Windows PowerShell 5.1 and PowerShell 7. PowerShell has no console redirection API: it reads stdin
+synchronously only while waiting for a response, so console callbacks would be delayed until the next dialog. Use
+`$ui.clear()` for the Script UI panel and the flat `$ui.output_append()` / `$ui.output_clear()` methods for the
+separate VS Code OUTPUT channel. If your project has an older copied `interactive-script-ps.ps1`, replace it with the
+current module; old copies remain compatible with the extension.
 
 ---
 

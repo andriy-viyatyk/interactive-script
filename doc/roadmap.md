@@ -105,6 +105,10 @@ Refactorings **F** and **G**:
   shipped).
 - Drop `uuid` in favor of `crypto.randomUUID()` (extension, `shared/ViewMessage.ts`, the JS library).
 - CI builds the VSIX on every push and uploads it as an artifact; `npm ci` everywhere.
+- Repro tooling (found in EPIC-003): `tools/repro/e2e.js` exits 0 on `TIMEOUT` and passes no arguments to the script;
+  make it fail on timeout. The test-instance driving that EPIC-003 used as scratch helpers (open and run a file through
+  the extension host, answer dialogs including the contenteditable text input, read the panel text) belongs in
+  `tools/dev-instance/` as commands. CI can run `node tools/protocol-check.mjs`.
 
 ## Phase 5 — Webview foundation (migration steps 1–2)
 
@@ -132,6 +136,9 @@ responsive, Dark+ / Light+ / High Contrast screenshots look right, and the grid 
 `*.fg.json` force graph without React.
 
 ## Phase 8 — Script UI output view, framework-free (migration steps 5–6)
+
+- The output view ignores commands it does not know instead of storing an empty item (found in EPIC-003: an old
+  webview receives a newer library's `hello` and `off.console.*` this way).
 
 - `OutputModel`, a measured-row list, an entry factory and the entry views (logs, inline and dialog inputs, progress,
   text blocks, grid output, grid input, select record), each with its own error fallback.
