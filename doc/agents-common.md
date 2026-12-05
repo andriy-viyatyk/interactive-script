@@ -1,0 +1,169 @@
+# Interactive Script — Project Guidelines
+
+> **Shared instructions for all coding agents.** Claude Code imports this via `@doc/agents-common.md` in
+> [CLAUDE.md](../CLAUDE.md); Codex is directed here by [AGENTS.md](../AGENTS.md).
+
+## Quick start
+
+1. Read this file completely.
+2. Active work: [active-work.md](active-work.md). Planned direction: [roadmap.md](roadmap.md).
+3. Background for any change: the review reports in [reviews/](reviews/).
+
+## Project overview
+
+A VS Code extension (Marketplace: `andriy-viyatyk.interactive-script`) that gives scripts an interactive UI. A JS/TS,
+Python or PowerShell script runs as a child process; it writes JSON commands to stdout, the extension forwards them to
+a webview (the **Script UI** panel), and the user's answers go back on stdin. The same webview also hosts a grid
+editor for `*.grid.json` / `*.grid.csv` and a force-graph view for `*.fg.json`.
+
+Four shipped artifacts, versioned separately:
+
+| Artifact | Folder | Published to |
+|---|---|---|
+| VS Code extension | root (`src/`, `shared/`, `shared_internal/`, `media/` built from `webview-ui/`) | VS Code Marketplace |
+| JS/TS library `interactive-script-js` | `interactive-script-js/` | npm |
+| Python library `interactive-script-py` | `interactive-script-py/` | PyPI |
+| PowerShell library | `powershell_demo/interactive-script-ps.ps1` | copied by users |
+
+User documentation: `README.md` (Marketplace page) and `documentation/*.md`.
+
+## Folder structure
+
+```
+src/                 extension host: code-runner/ (process, protocol), web-view/ (views), utils/
+shared/              protocol: command types used by the host, the webview and the JS library
+shared_internal/     host ↔ webview messages for the grid editor
+webview-ui/          the webview (React today; see the roadmap), builds into ../media
+interactive-script-js/, interactive-script-py/, powershell_demo/   client libraries
+demo/, python_demo/, powershell_demo/   demo scripts, one per command
+documentation/       user documentation
+doc/                 developer documentation, task tracking, reviews
+tools/dev-instance/  isolated VS Code test instance (see "Verifying changes")
+tools/repro/, tools/repro-webview/   repro scripts from the 2026-12 review
+```
+
+## Commands
+
+```bash
+npm run compile                    # extension → out/
+cd webview-ui && npm run build     # webview → media/ (tsc -b + vite build)
+cd webview-ui && npm run lint      # eslint for the webview
+npm run build                      # package the VSIX (vsce)
+```
+
+## Verifying changes
+
+The project has no automated test suite. Do not add test frameworks or unit tests unless the user asks. Verify each
+change by running it:
+
+- **Isolated VS Code test instance** (`tools/dev-instance/`, Node ≥ 22). It has its own user-data and extensions
+  folders under `.vscode-test/` and loads this repo as an Extension Development Host; it never touches the user's own
+  VS Code. Build first (`npm run compile`, and `npm run build` in `webview-ui` for webview changes).
+
+  ```bash
+  node tools/dev-instance/index.mjs start            # [--workspace <dir>] [--fresh]
+  node tools/dev-instance/index.mjs screenshot out.png
+  node tools/dev-instance/index.mjs eval '<js>'      # in the workbench page
+  node tools/dev-instance/index.mjs eval --list      # CDP targets; webviews are iframe targets
+  node tools/dev-instance/index.mjs eval --target vscode-webview '<js>'
+  node tools/dev-instance/index.mjs logs | restart [--build] | status | stop
+  ```
+
+  Default ports 9343 (CDP) / 9344 (extension-host inspector). Parallel agents use their own instance:
+  `DEV_INSTANCE=<name> DEV_CDP_PORT=<port> DEV_INSPECT_PORT=<port>`. Always `stop` the instance when done.
+- **Repro scripts** in `tools/repro/` and `tools/repro-webview/` (see the review reports for how each is run). A fix
+  for a reviewed bug is done when its repro passes.
+- **Demos**: the scripts in `demo/`, `python_demo/` and `powershell_demo/` exercise every command.
+
+## Task workflow (IMPORTANT)
+
+### Finding work
+
+On "let's work on tasks": read [active-work.md](active-work.md). If it is empty, propose the next item from
+[roadmap.md](roadmap.md) and ask. Before starting, ask: "The next task is '[Task Title]'. Proceed, or pick a different
+one?" and wait for confirmation.
+
+### Auto-task creation
+
+Work given without a defined task:
+
+- **Small** (single fix): no task document; add an entry to **Active** in [active-work.md](active-work.md) with a
+  generated `US-XXX` ID (next free number; see [tasks/completed.md](tasks/completed.md)).
+- **Large** (multiple files): create `doc/tasks/US-XXX-short-name/README.md` and a linked **Active** entry.
+- Relates to an epic → list it under that epic.
+- Before committing, make sure a dashboard entry exists.
+
+### Dashboard rules (STRICT)
+
+Keep [active-work.md](active-work.md) current at every stage:
+
+- **Task document created:** add a linked entry `- [ ] [US-XXX: Title](tasks/US-XXX-short-name/README.md)` under
+  **Active** (starting now) or **Planned** (queued).
+- **Work starts on a Planned task:** move it to Active.
+- **Task completed:** mark `[x]` and follow the completion rules (standalone → [tasks/completed.md](tasks/completed.md);
+  epic task → stays until the epic completes).
+
+### Epics
+
+A roadmap phase becomes an epic when it is picked up: `doc/epics/EPIC-XXX.md` with goal, scope (roadmap IDs such as
+E1 or B3), task table, and decisions. The dashboard lists the epic with its tasks as sub-items.
+
+### Creating a new task ("Let's create a task for ...")
+
+Write a thorough task document **before** any implementation:
+
+1. Create `doc/tasks/US-XXX-short-name/README.md`.
+2. Investigate: read all relevant source (host, protocol, webview, the libraries affected) and the review report entry
+   for the bug or refactoring.
+3. Sections: **Goal**, **Background** (existing code and patterns), **Implementation plan** (step-by-step checklist
+   with file paths), **Concerns / Open questions**, **Acceptance criteria** (including the repro or test-instance
+   check), **Files changed**.
+4. Add the dashboard entry (linked), and link the epic if any.
+5. Present the document to the user and highlight concerns.
+6. **Wait for review — do NOT implement** until the user says "let's implement".
+
+### During implementation
+
+- Update the task's progress checklist.
+- Ask when uncertain.
+- Do NOT commit automatically — wait for the user to ask.
+
+### Commit messages — co-author attribution
+
+Every commit attributes every agent that produced part of the work. Trailers, exact casing:
+
+- Claude → `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
+- Codex → `Co-authored-by: Codex <noreply@openai.com>`
+
+### Completing a task (user-initiated)
+
+Do NOT run completion steps automatically; the user tests first. On "let's complete the task":
+
+1. Verify the acceptance criteria (repro scripts, test instance, demos).
+2. Update user documentation when behavior changed: `README.md`, `documentation/*.md`, the library READMEs.
+3. Update developer documentation in `doc/` when structure or rules changed.
+4. Dashboard: mark `[x]`, move standalone tasks to [tasks/completed.md](tasks/completed.md) with a short note (what
+   changed, how it was verified, what was left open).
+5. Task folder cleanup: ask the user before deleting.
+
+Completing an epic: the same for all its tasks, then move the epic block to [epics/completed.md](epics/completed.md).
+
+## Releases
+
+The extension, the npm library and the PyPI library have separate versions. The extension version is in
+`package.json`; `-dev` marks an unreleased version. The workflows in `.github/workflows/` publish on tags (to be split
+per package; see roadmap phase 1). Releasing and publishing is always the user's decision.
+
+## Coding standards
+
+- **TypeScript, `strict`** in the host and the webview. Descriptive names, direct imports (no barrels).
+- **Protocol changes touch every side:** a command added or changed in `shared/commands/` needs the host, the webview,
+  the JS, Python and PowerShell libraries, `documentation/api.md` and a demo. Keep field names identical across
+  libraries.
+- **Backward compatibility:** published libraries talk to whatever extension version the user has. Do not rename or
+  remove a command or field without a compatibility path.
+- **Windows first:** most users run on Windows. Paths with spaces and non-ASCII text are normal input; never build a
+  shell command line from a file name.
+- **Webview direction:** new webview code follows the roadmap target (framework-free TypeScript, av-grid, static CSS
+  with VS Code theme variables). Do not add new React components or React-only dependencies.
+- **No hardcoded colors** in the webview: use VS Code theme variables (`--vscode-*`) or the theme layer.

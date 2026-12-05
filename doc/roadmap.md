@@ -1,0 +1,159 @@
+# Roadmap: fixes, refactoring and the webview migration
+
+**Date:** 2026-12-05 · **Status:** accepted direction; phases become epics when picked up.
+
+Built from the December 2026 review. Details, file:line references and repro steps live in the review reports; this
+document orders the work.
+
+| Report | Covers | IDs used here |
+|---|---|---|
+| [reviews/extension-and-libs.md](reviews/extension-and-libs.md) | extension host (`src/`), protocol (`shared/`), JS/Python/PowerShell libraries, packaging, CI | bugs **E1–E20**, refactorings **A–G** |
+| [reviews/webview.md](reviews/webview.md) | React webview (`webview-ui/`) | bugs **B1–B22**, refactorings **R1–R10** |
+| [reviews/webview-migration.md](reviews/webview-migration.md) | av-grid 2.14.1 swap, React → framework-free TypeScript, shared log-view option | migration steps **0–6** |
+
+Repro scripts: `tools/repro/` (host and libraries) and `tools/repro-webview/` (webview). Every fix is checked against
+its repro and, for UI behavior, in the isolated VS Code test instance (`tools/dev-instance/`).
+
+## Goals
+
+1. Stop the data loss and the broken Windows behavior that current users hit (phase 1, a patch release).
+2. Make the host and the protocol robust by structure, not by patching each symptom (phases 2–4).
+3. Replace the React webview and its early React grid with framework-free TypeScript on av-grid (phases 5–8):
+   about 9k fewer lines, 15 fewer runtime dependencies, a grid editor that loads about 95 KB gzipped instead of 240 KB
+   and edits 100k rows.
+
+## Phase 1 — Patch release (extension 1.0.10, libraries 1.0.8)
+
+Small, local fixes in the current code. No migration work.
+
+**Extension host and libraries**
+
+| ID | Fix |
+|---|---|
+| E1 | Stop and dispose kill the whole process tree on Windows (`taskkill /T /F` or spawn without a shell); a Python script waiting on a dialog must end |
+| E2 | PowerShell library writes each command on its own line (no `-NoNewline`); the host tolerates two commands on one line |
+| E6, E15 | Refactoring **A**: a line reader for stdout/stderr (UTF-8 decoding across chunks, split on newlines, one `JSON.parse` per line, flush on `close`); removes the multi-line merge |
+| E3 | UTF-8 both ways: `PYTHONIOENCODING=utf-8` / `PYTHONUTF8=1` for Python, `[Console]::OutputEncoding` / `InputEncoding` in the PowerShell library |
+| E4, E18 | PyPI package: drop `dateutil` (or declare it), `requires-python >=3.9`, fix the license metadata |
+| E11 | `PYTHONUNBUFFERED=1`, so `print()` output appears as it happens |
+
+**Webview (migration step 0)**
+
+| ID | Fix |
+|---|---|
+| B1 | CSV option changes re-parse the current document text, not the text from when the tab opened |
+| B2 | A ragged CSV opens (relaxed column count) and a grid with zero columns never writes the file |
+| B3 | CSV vs JSON comes from the file type (`viewType`), not from whether the content is empty |
+| B4 | Columns are recomputed after an outside change |
+| B5 | Row ids continue from the highest id after the file grows outside the grid |
+| B6 | JSON that is not an array of objects is refused with a message instead of being rewritten |
+| B7 | Numeric `0` is displayed (and found by search) |
+| B8 | Interim fix for the slowdown with long logs: plain mutable collections for output items and grid rows (R5) |
+
+**Packaging and release**
+
+- `engines.vscode` → `^1.74` (activation events are inferred from 1.74 on), or list the `onView` / `onCustomEditor`
+  events explicitly.
+- `.vscodeignore`: `**/*.map`, `shared_internal/`.
+- Workflows: separate tags per package (`ext-v*`, `js-v*`, `py-v*`) so an extension release does not try to republish
+  unchanged libraries; pick OIDC trusted publishing for PyPI and drop the password token.
+- README: the `ts-node` and PowerShell 7 prerequisites (until phase 2 removes them).
+
+**Done when:** every listed repro passes, the demos in `demo/`, `python_demo/` and `powershell_demo/` run in the test
+instance, and the three packages are published.
+
+## Phase 2 — Extension host refactoring
+
+| Refactoring | Fixes |
+|---|---|
+| **B** Process-launch module: no shell, `.cmd` resolution, project-local `ts-node` or Node's TypeScript support, `pwsh` → `powershell.exe` fallback, the Python environment variables, the script's own workspace folder as `cwd`, kill-tree on stop. Python path from the Python extension's environments API with the script URI | E9, E10, E14, E17 (and makes E1, E3, E11 structural) |
+| **D** `BaseView` lifecycle: prototype methods instead of arrow fields, reset on every `resolveWebviewView`, `runFile` opens the view and awaits `whenReady`, one handler map shared by `BaseView.handleMessage` and `RunningProcess.handleCommand` | E7, E8, E19 |
+| **E** Grid editor sync: version-aware updates instead of the single `skipDocumentChange` flag, validated full-document range, unique untitled documents, file name (not full path) as the tab title | E5, E13, E16, the `skipDocumentChange` race |
+| Webview hardening: a Content Security Policy, `localResourceRoots` limited to `media/`, validate `script.start` | E20 |
+| Do not embed the whole document in the webview HTML; send it after `view-ready` | large files (100k rows) |
+
+## Phase 3 — Protocol and libraries
+
+Refactoring **C**:
+
+- One protocol definition in `shared/`; each library sends a `hello` with its protocol version first, and the
+  extension warns about an incompatible library.
+- Close the parity gaps: PowerShell lacks `clear`, `output.append/clear`, `on.console*` and styled log text; Python's
+  `show.text_block` returns the raw command instead of an updatable `TextBlock` and has no `ping`.
+- `off.console.*` so `unsubscribe()` works, and a guard against logging inside the console callback (E12).
+- A correctly spelled `completeWhenPromise` alias (keep `conpleteWhenPromise` for compatibility).
+- Generate or table-drive the PowerShell methods (about 25 near-identical closures today).
+- Replace `documentation/compatibility.md`'s manual table with the version handshake.
+
+## Phase 4 — Tooling and CI
+
+Refactorings **F** and **G**:
+
+- `vsce` → `@vscode/vsce`; bundle the extension with esbuild (one `out/extension.js`, nothing from `node_modules`
+  shipped).
+- Drop `uuid` in favor of `crypto.randomUUID()` (extension, `shared/ViewMessage.ts`, the JS library).
+- CI builds the VSIX on every push and uploads it as an artifact; `npm ci` everywhere.
+
+## Phase 5 — Webview foundation (migration steps 1–2)
+
+- Add `av-grid@2.14.1` (or later; see "av-grid asks" below).
+- `theme.css`: the `--p-*` variables per `body.vscode-light / vscode-dark / vscode-high-contrast`, a visible focus
+  outline from `--vscode-contrastActiveBorder` (R6, fixes B13).
+- `grid-data.ts`: one framework-free content pipeline, `lastContent` → `parse(content, format, options)` →
+  `{ columns, rows }`, used at open, on outside changes and on option changes (R2, structural fix for B1–B6, B19,
+  B20); one column inference for all four grids (R9, fixes B15, B16).
+- Remove dead code and dependencies that no caller needs: `moment`, `tinycolor2`, `csv-parse` / `csv-stringify`
+  (av-grid ships CSV helpers), `uuid`, `react-dom/server` in the grid chunk (R3, R4, R8).
+- A minimal vanilla kit (view base, `h`, icons, button, text field, checkbox, radio, combo, menu, popover) and a
+  vanilla entry dispatcher that still lazy-loads the remaining React views.
+
+## Phase 6 — Grid editor on av-grid, framework-free (migration step 3)
+
+The vanilla grid editor (`*.grid.json`, `*.grid.csv`): toolbar, search, row count, filter bar, CSV options, Edit
+Columns, copy and save-as menus, saves grouped per action. Fixes B9–B12, B14, B17, B18 and B21 where they remain.
+
+**Done when:** edit / paste / undo / outside change work on the JSON and CSV fixtures, a 100k-row file stays
+responsive, Dark+ / Light+ / High Contrast screenshots look right, and the grid editor loads no React chunk.
+
+## Phase 7 — Graph view, framework-free (migration step 4)
+
+`*.fg.json` force graph without React.
+
+## Phase 8 — Script UI output view, framework-free (migration steps 5–6)
+
+- `OutputModel`, a measured-row list, an entry factory and the entry views (logs, inline and dialog inputs, progress,
+  text blocks, grid output, grid input, select record), each with its own error fallback.
+- Same structure as Persephone's LogView editor (`persephone/src/renderer/editors/log-view/`), so a later extraction
+  into a shared package is mechanical.
+- Delete React, Emotion and the other React-only dependencies, `controls/AVGrid/`, `controls/RenderGrid/`,
+  `common/classes/`, `dialogs/`.
+
+**Done when:** every demo script runs, a 10k-line log loop stays responsive, and focus / Tab order / Enter-to-submit
+work in every dialog.
+
+If phase 8 slips, the three output-panel grids can move to `av-grid/react` inside the React view so that
+`controls/AVGrid/` can be deleted early (migration step 5a).
+
+## av-grid asks (in the av-grid repository)
+
+Found while mapping the old grid; none is a blocker (workarounds in the migration plan, §2.4):
+
+- a batch "data changed" callback after paste, delete or structural changes;
+- a grid-level read-only selection (`selectionReadonly`);
+- clearing a number cell gives `undefined`, not `0` (`defaultValidate`);
+- numeric-aware sort for numbers stored as text.
+
+## Later
+
+- **Shared log-view package** with Persephone (migration plan §5): align the entry-type protocol first; extract a
+  package only after phase 8, when both sides have the same structure.
+- Persist CSV options per file (webview state).
+
+## Open decisions
+
+1. **Enter after a cell edit:** av-grid moves down. Accept it and update `documentation/grid.md`, or ask av-grid for an
+   option.
+2. **Date input:** the native `<input type="date">` or a small calendar.
+3. **Python `dateutil`:** drop it (recommended; the standard library is enough from 3.9 with a `Z` fix for
+   `fromisoformat` before 3.11) or declare it.
+4. **Minimum VS Code:** `^1.74` (recommended) or keep `^1.70` with explicit activation events.

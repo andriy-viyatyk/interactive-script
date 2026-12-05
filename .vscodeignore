@@ -18,4 +18,9 @@ pyrightconfig.json
 documentation
 build
 
-*.map
+*.map.vscode-test
+tools
+doc
+CLAUDE.md
+AGENTS.md
+.claude

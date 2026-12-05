@@ -1,0 +1,5 @@
+[
+    { "name": "zero", "qty": 0, "price": 1.5 },
+    { "name": "five", "qty": 5, "price": 0 },
+    { "name": "nested", "qty": 3, "meta": { "a": 1 } }
+]

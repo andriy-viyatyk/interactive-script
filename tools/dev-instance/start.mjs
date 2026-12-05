@@ -1,0 +1,211 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import {
+  cdpPort,
+  defaultWorkspace,
+  extensionsDir,
+  fallbackWorkspace,
+  inspectPort,
+  instanceDir,
+  parseArgs,
+  readyTimeoutMs,
+  repoRoot,
+  userDataDir,
+} from './config.mjs';
+import { waitReady } from './ready.mjs';
+import { commandLine, isAlive, killTree, portInUse, portOwner, readState, writeState } from './state.mjs';
+import { stopInstance } from './stop.mjs';
+import { resolveVscodeExe } from './vscode-exe.mjs';
+
+const seededSettings = {
+  'workbench.startupEditor': 'none',
+  'security.workspace.trust.enabled': false,
+  'telemetry.telemetryLevel': 'off',
+  'update.mode': 'none',
+  'extensions.autoUpdate': false,
+  'window.restoreWindows': 'none',
+  'workbench.tips.enabled': false,
+  // Keep the Chat/Copilot secondary side bar out of board screenshots.
+  'workbench.secondarySideBar.defaultVisibility': 'hidden',
+  'chat.disableAIFeatures': true,
+  // samples/workspace sits inside this repo; don't prompt to open the parent git repository.
+  'git.openRepositoryInParentFolders': 'never',
+  // Modal dialogs (trust prompts) render in the workbench DOM, so CDP screenshots and clicks reach them.
+  'window.dialogStyle': 'custom',
+};
+
+/** Settings forced on every start (not just seeded): Restricted Mode needs trust on, a normal start needs it off. */
+export function forcedSettings(restricted) {
+  return restricted
+    ? { 'security.workspace.trust.enabled': true, 'security.workspace.trust.startupPrompt': 'never' }
+    : { 'security.workspace.trust.enabled': false };
+}
+
+/** Launch args that depend on the mode: Restricted Mode must not pass --disable-workspace-trust. */
+export function trustArgs(restricted) {
+  return restricted ? [] : ['--disable-workspace-trust'];
+}
+
+/** Adds any missing seeded keys, then applies the forced ones; keeps other values already in the profile. */
+function seedSettings(restricted) {
+  const file = path.join(userDataDir, 'User', 'settings.json');
+  let current = {};
+  if (fs.existsSync(file)) {
+    try {
+      current = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+      return; // hand-edited with comments: leave it alone
+    }
+  }
+  const merged = { ...seededSettings, ...current, ...forcedSettings(restricted) };
+  if (JSON.stringify(merged) === JSON.stringify(current)) {
+    return;
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(merged, null, 2));
+}
+
+function resolveWorkspace(requested) {
+  if (requested) {
+    return path.resolve(requested);
+  }
+  if (fs.existsSync(defaultWorkspace)) {
+    return defaultWorkspace;
+  }
+  fs.mkdirSync(fallbackWorkspace, { recursive: true });
+  return fallbackWorkspace;
+}
+
+/**
+ * A fresh copy of the sample workspace at a never-seen path, so no earlier trust decision or trusted parent matches.
+ * It lives in the OS temp folder, not under this repo: trust is inherited from trusted parent folders, and the repo
+ * itself is usually trusted in the test profile.
+ */
+function createUntrustedWorkspace() {
+  const target = path.join(os.tmpdir(), 'pboards-untrusted', `ws-${Date.now()}`);
+  fs.mkdirSync(target, { recursive: true });
+  fs.cpSync(defaultWorkspace, target, {
+    recursive: true,
+    filter: (src) => !['link-out', 'probe-write.txt'].includes(path.basename(src)),
+  });
+  return target;
+}
+
+function printSummary(state, hostPid) {
+  console.log(`running pid=${state.pid} extHostPid=${hostPid}`);
+  console.log(`cdp=http://127.0.0.1:${state.cdpPort} inspect=${state.inspectPort}`);
+  if (state.restricted) {
+    console.log(`restricted=true workspace=${state.workspace}`);
+  } else {
+    console.log(`workspace=${state.workspace}`);
+  }
+  console.log(`userDataDir=${state.userDataDir}`);
+  console.log(`logs=${path.join(state.userDataDir, 'logs')}`);
+  console.log(`mcp: chrome-devtools --browserUrl http://127.0.0.1:${state.cdpPort}`);
+}
+
+export async function start(args) {
+  const { flags } = parseArgs(args, ['workspace', 'timeout']);
+  const timeoutMs = flags.timeout ? Number(flags.timeout) * 1000 : readyTimeoutMs;
+
+  const existing = readState();
+  if (existing && isAlive(existing.pid) && (await portInUse(existing.cdpPort))) {
+    console.log('already running');
+    const { hostPid } = await waitReady({ timeoutMs });
+    printSummary(existing, hostPid);
+    return;
+  }
+
+  for (const port of [cdpPort, inspectPort]) {
+    if (await portInUse(port)) {
+      const owner = portOwner(port);
+      const cmd = owner ? commandLine(owner).slice(0, 200) : '';
+      console.error(`port ${port} is already in use${owner ? ` by pid ${owner}: ${cmd}` : ''}`);
+      process.exitCode = 1;
+      return;
+    }
+  }
+
+  if (flags.build) {
+    const r = spawnSync('npm run compile', { cwd: repoRoot, shell: true, stdio: 'inherit' });
+    if (r.status !== 0) {
+      throw new Error('npm run compile failed');
+    }
+  }
+
+  const exePath = resolveVscodeExe();
+  if (flags.fresh) {
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+    fs.rmSync(extensionsDir, { recursive: true, force: true });
+  }
+  fs.mkdirSync(extensionsDir, { recursive: true });
+  if (flags.restricted) {
+    // The upstream tool copies its sample workspace for Restricted Mode; here the default workspace is the repo itself.
+    throw new Error('--restricted is not supported in this repo');
+  }
+  const restricted = false;
+  seedSettings(restricted);
+  const workspace = restricted ? createUntrustedWorkspace() : resolveWorkspace(flags.workspace);
+
+  const launchArgs = [
+    `--user-data-dir=${userDataDir}`,
+    `--extensions-dir=${extensionsDir}`,
+    `--remote-debugging-port=${cdpPort}`,
+    `--inspect-extensions=${inspectPort}`,
+    '--skip-welcome',
+    '--skip-release-notes',
+    ...trustArgs(restricted),
+    '--disable-telemetry',
+    '--disable-updates',
+    '--new-window',
+  ];
+  if (!flags['no-extension']) {
+    launchArgs.push(`--extensionDevelopmentPath=${repoRoot}`);
+  }
+  launchArgs.push(workspace);
+
+  const child = spawn(exePath, launchArgs, { detached: true, stdio: 'ignore', windowsHide: false });
+  child.unref();
+  const state = {
+    pid: child.pid,
+    startedAt: new Date().toISOString(),
+    cdpPort,
+    inspectPort,
+    userDataDir,
+    workspace,
+    restricted,
+    exePath,
+  };
+  fs.mkdirSync(instanceDir, { recursive: true });
+  writeState(state);
+
+  try {
+    const { hostPid } = await waitReady({ timeoutMs });
+    printSummary(state, hostPid);
+  } catch (e) {
+    console.error(`start failed: ${e.message}`);
+    printLogTail();
+    killTree(child.pid);
+    await stopInstance().catch(() => undefined);
+    process.exitCode = 1;
+  }
+}
+
+function printLogTail() {
+  try {
+    const logsRoot = path.join(userDataDir, 'logs');
+    const newest = fs
+      .readdirSync(logsRoot)
+      .map((d) => ({ d, t: fs.statSync(path.join(logsRoot, d)).mtimeMs }))
+      .sort((a, b) => b.t - a.t)[0];
+    if (newest) {
+      const main = path.join(logsRoot, newest.d, 'main.log');
+      const lines = fs.readFileSync(main, 'utf8').split(/\r?\n/).slice(-15);
+      console.error(`--- tail of ${main}\n${lines.join('\n')}`);
+    }
+  } catch {
+    // no logs yet
+  }
+}
