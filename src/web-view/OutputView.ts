@@ -3,9 +3,11 @@ import * as path from "path";
 
 import { BaseView } from "./BaseView";
 import { WebViewInput } from "../../shared/types";
+import { panelMirror } from "../agent/panelMirror";
 
 export class OutputView extends BaseView implements vscode.WebviewViewProvider {
     resolveWebviewView(webviewView: vscode.WebviewView | vscode.WebviewPanel): void {
+        panelMirror.reset();
         this.resetLifecycle();
         this.type = "output";
         this.isBottomPanel = true;

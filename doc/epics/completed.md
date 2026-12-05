@@ -2,6 +2,31 @@
 
 Completed epics, newest first.
 
+## EPIC-005 — [Agent and board access (roadmap phase 9)](EPIC-005.md)
+
+**Completed 2026-12-05.** Planned and implemented by Codex (plans on Terra, implementation on Luna); led, reviewed and
+verified by Claude. No version bumps, no release, nothing pushed. The first real CI run (`c38ede2`) was green; no fix
+task was needed.
+
+- [x] [US-019: `interactiveScript.call` command and the `panel` node](../tasks/US-019-agent-call-panel/README.md) —
+  `ai-vision` 1.5.1 bundled into `out/extension.js` (`tsconfig` `module: Node16`); command contributed but hidden from
+  the palette, activation on `onStartupFinished`; adapter with JSON result envelope, input limits, the
+  `interactiveScript.agentAccess` setting (default on, application scope) and a trust check that also classifies inline
+  calls; `panel` node (`show`, `push`, `clear`, `read`, `entries`, `state`, `dialogResult`) over a host-side mirror of
+  the bottom panel; agent dialog replies never reach a running script; `tools/dev-instance start --extension <dir>`
+  and `--restricted`.
+- [x] [US-020: `scripts` and `grid` nodes, guide](../tasks/US-020-agent-scripts-grid/README.md) — `scripts.run`
+  (workspace `.js/.ts/.py/.ps1` only, realpath-checked, `busy`, `unsavedChanges`, `Started by an agent:` line),
+  `scripts.stop(file?)`, `scripts.list` with `startedBy`; launch outcome settles on spawn or error; `grid.open` and
+  `grid.show(rows, { title })`; `guides["overview"]` and `guides["entries"]`.
+
+Verified in the isolated test instance (`epic5`) through `exthost-eval` and through vscode-persephone-boards'
+`commands.execute` (its development hook), including the roadmap "Done when" flow; Restricted Mode in the development
+host (adapter refusal) and with the installed VSIX (command not found); all local CI steps; the installed VSIX running
+the Python demo through `scripts.run`. User docs: `documentation/agent-access.md`, settings, README. Left open: the
+epic's "Found, not in scope" (`window.grid` columns, demo imports under native stripping → backlog) and the
+cross-repo follow-ups for vscode-persephone-boards (roadmap Phase 9).
+
 ## EPIC-004 — [Tooling and CI (roadmap phase 4)](EPIC-004.md)
 
 **Completed 2026-12-05.** Planned and implemented by Codex (plans on Terra, implementation on Luna); led, reviewed and

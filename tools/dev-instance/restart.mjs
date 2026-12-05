@@ -36,7 +36,7 @@ export async function restart(args) {
       startArguments.push('--build');
     }
     if (previousState?.workspace) {
-      startArguments.push('--workspace', previousState.workspace);
+      if (!previousState.restricted) startArguments.push('--workspace', previousState.workspace);
     }
     if (previousState?.vsixPath) {
       startArguments.push('--vsix', previousState.vsixPath);
@@ -44,6 +44,8 @@ export async function restart(args) {
     if (previousState?.extensionMode === 'none') {
       startArguments.push('--no-extension');
     }
+    if (previousState?.restricted) startArguments.push('--restricted');
+    for (const extensionPath of previousState?.extraExtensionPaths ?? []) startArguments.push('--extension', extensionPath);
     await start(startArguments);
     return;
   }

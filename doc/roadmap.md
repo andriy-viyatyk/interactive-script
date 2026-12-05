@@ -156,6 +156,15 @@ If phase 8 slips, the three output-panel grids can move to `av-grid/react` insid
 
 ## Phase 9 — Agent and board access (runs after phase 4)
 
+**Done in [EPIC-005](epics/EPIC-005.md) (2026-12-05).** `interactiveScript.call` with the `panel`, `scripts`, `grid`
+and `guides` nodes; user page `documentation/agent-access.md`. Cross-repo follow-ups for vscode-persephone-boards (not
+made from here):
+
+- mount the Script UI tree as a node of the `persephone-vscode` tree (for example `scriptUi.*` forwarding to
+  `interactiveScript.call`), so agents find it from the overview instead of through `commands.execute`;
+- add `interactiveScript.agentAccess` to the board call filter's protected settings (today `persephoneBoards.*` and
+  `security.workspace.trust.*`), so a board with `appScripting` cannot turn agent access back on.
+
 Let an AI agent, or a board in [vscode-persephone-boards](https://github.com/andriy-viyatyk/vscode-persephone-boards),
 drive the Script UI panel. Depends on phases 2–3 (host lifecycle, one protocol definition); independent of the webview
 phases, so it runs right after phase 4. Phase 8 must keep it working: the protocol is the contract, not the React code.
@@ -208,4 +217,5 @@ Found while mapping the old grid; none is a blocker (workarounds in the migratio
 3. **Python `dateutil`:** drop it (recommended; the standard library is enough from 3.9 with a `Z` fix for
    `fromisoformat` before 3.11) or declare it.
 4. **Minimum VS Code:** `^1.74` (recommended) or keep `^1.70` with explicit activation events.
-5. **Agent access switch (phase 9):** always on, or a setting (default on) that turns `interactiveScript.call` off.
+5. **Agent access switch (phase 9):** decided in EPIC-005: the setting `interactiveScript.agentAccess`, default on,
+   application scope.

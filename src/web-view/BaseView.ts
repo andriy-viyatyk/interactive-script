@@ -9,6 +9,7 @@ import { UiText, uiTextToString, ViewMessage } from "../../shared/ViewMessage";
 import { isViewReadyCommand } from "../../shared/commands/view-ready";
 import { isScriptStartCommand } from "../../shared/commands/script";
 import { handleHostCommand } from "../utils/hostCommands";
+import { panelMirror } from "../agent/panelMirror";
 
 export interface ViewPanel {
     viewType: string;
@@ -36,6 +37,9 @@ export class BaseView {
     onDispose = new Subscription<void>();
     readonly disposables: vscode.Disposable[] = [];
     disposed = false;
+    private ready = false;
+
+    get isReady() { return this.ready; }
 
     protected onReady: (() => void) | undefined;
     protected ownScriptPath?: string;
@@ -52,13 +56,15 @@ export class BaseView {
         });
     }
 
-    messageToOutput(message: ViewMessage<any, string>) {
+    messageToOutput(message: ViewMessage<any, string>, owner: "script" | "agent" = "script") {
+        if (this.panel && this.isBottomPanel) panelMirror.posted(message, owner);
         this.panel?.webview.postMessage(message);
     }
 
     async handleMessage(message: ViewMessage<any>) {
         if (message?.command) {
             if (isViewReadyCommand(message)) {
+                this.ready = true;
                 this.onReady?.();
                 this.onReady = undefined;
                 return;
@@ -66,8 +72,9 @@ export class BaseView {
 
             if (isScriptStartCommand(message)) {
                 if (this.ownScriptPath && message.data === this.ownScriptPath) {
+                    // Lazy require: CodeRunner imports this module (cycle); module Node16 keeps import() as real ESM.
                     const codeRunner = (
-                        await import("../code-runner/CodeRunner")
+                        require("../code-runner/CodeRunner") as typeof import("../code-runner/CodeRunner")
                     ).default;
                     codeRunner.runProcessWithView(this.ownScriptPath, this);
                 } else {
@@ -75,6 +82,8 @@ export class BaseView {
                 }
                 return;
             }
+
+            if (this.isBottomPanel && panelMirror.receiveDialogReply(message)) return;
 
             if (handleHostCommand(message, (response) => this.messageToOutput(response))) return;
 
@@ -84,6 +93,7 @@ export class BaseView {
 
     protected resetLifecycle() {
         this.disposed = false;
+        this.ready = false;
         this.ownScriptPath = undefined;
         this.whenReady = new Promise<void>((resolve) => {
             this.onReady = resolve;
@@ -93,9 +103,9 @@ export class BaseView {
     protected panelCreated() {
         const subscriptions: vscode.Disposable[] = [];
         const panel = this.panel;
-        const messageSubscription = panel?.webview.onDidReceiveMessage(
-            this.handleMessage.bind(this)
-        );
+        const messageSubscription = panel?.webview.onDidReceiveMessage((message) => {
+            if (this.panel === panel) void this.handleMessage(message);
+        });
         if (messageSubscription) {
             subscriptions.push(messageSubscription);
         }
@@ -211,6 +221,8 @@ export class BaseView {
         this.disposables.forEach(d => d.dispose());
         this.disposables.splice(0);
         this.disposed = true;
+        this.ready = false;
+        if (this.isBottomPanel) panelMirror.reset();
         this.onDispose.send();
     }
 }

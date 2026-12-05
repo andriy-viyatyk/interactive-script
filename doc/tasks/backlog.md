@@ -15,3 +15,14 @@ Ideas and future tasks not yet planned. Planned work is ordered in [roadmap.md](
   `uuid`). A small prepare step (or `e2e.js` compiling it when older than the sources) would avoid false failures.
 - [ ] **`@vscode/vsce` 3.x.** EPIC-004 pinned 2.32.0 (Node 16+). Move to 3.x when convenient; check its Node minimum
   against the CI and publisher Node versions.
+- [ ] **GitHub Actions on their Node 24 majors.** The first CI run (EPIC-005) warns that `actions/checkout@v4`,
+  `actions/setup-node@v4`, `actions/setup-python@v5` and `actions/upload-artifact@v4` target Node 20 and are forced
+  onto Node 24. Move `ci.yml` and the publishers to the next majors when they are released and checked.
+- [ ] **`window.grid` honours `columns`.** The host drops `WindowGridData.columns` (found in EPIC-005): the untitled
+  grid document holds only the rows, and `GridView` opens it with `gridColumns: undefined`. Keep the columns with the
+  untitled document while it is open (or write them into a `.grid.json` shape the editor reads), then let the agent
+  tree's `grid.show` accept them too.
+- [ ] **JS demo components under native Node type stripping.** Without ts-node, `demo/components/*.ts` files that
+  import `./constants` (for example `ui.show.textBlock.ts`) fail with `ERR_MODULE_NOT_FOUND` (found in EPIC-005). Use
+  explicit `.ts` import extensions in the demos (with `allowImportingTsExtensions` in `demo/tsconfig.json`) or document
+  installing ts-node in `demo/`.

@@ -17,6 +17,9 @@
         "Other"
     ],
     "main": "./out/extension.js",
+    "activationEvents": [
+        "onStartupFinished"
+    ],
     "contributes": {
         "customEditors": [
             {
@@ -109,9 +112,17 @@
                 "title": "Open Interactive Script Settings",
                 "icon": "$(gear)",
                 "category": "Interactive Script"
+            },
+            {
+                "command": "interactiveScript.call",
+                "title": "Agent Call",
+                "category": "Interactive Script"
             }
         ],
         "menus": {
+            "commandPalette": [
+                { "command": "interactiveScript.call", "when": "false" }
+            ],
             "editor/title": [
                 {
                     "command": "interactiveScript.showGrid",
@@ -150,6 +161,12 @@
         "configuration": {
             "title": "Interactive Script Settings",
             "properties": {
+                "interactiveScript.agentAccess": {
+                    "type": "boolean",
+                    "default": true,
+                    "scope": "application",
+                    "description": "Allow extensions and agents to access Script UI through interactiveScript.call."
+                },
                 "interactiveScript.workingDirectory": {
                     "scope": "resource",
                     "type": "string",
@@ -237,9 +254,9 @@
     "devDependencies": {
         "@types/node": "^18.0.0",
         "@types/vscode": "1.74.0",
-        "typescript": "^5.0.0",
         "@vscode/vsce": "2.32.0",
-        "esbuild": "0.24.2"
+        "esbuild": "0.24.2",
+        "typescript": "^5.0.0"
     },
     "keywords": [
         "interactive",
@@ -258,6 +275,7 @@
     ],
     "license": "ISC",
     "dependencies": {
+        "ai-vision": "~1.5.1",
         "anser": "^2.3.2"
     }
 }

@@ -15,4 +15,9 @@ Stop an already running instance before requesting `--vsix`. `restart --hard` pr
 `--build` recompiles the extension but does not rebuild or reinstall the packaged VSIX. Rebuild the package and start
 again to check package changes.
 
+Use `start --extension <dir>` one or more times to load extra development extensions beside this repository. This
+cannot be combined with `--no-extension` or `--vsix`; hard restart retains the extra extension paths. Use
+`start --restricted` to copy `fixtures/restricted` to a unique OS temp folder and launch it with workspace trust enabled.
+The restricted copy is recreated on hard restart. `--restricted` cannot be combined with `--workspace`.
+
 See `node tools/dev-instance/index.mjs --help` for the command list.

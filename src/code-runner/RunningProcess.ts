@@ -32,6 +32,10 @@ const STDOUT_IDLE_FLUSH_MS = 50;
 /** Finish even if a descendant keeps the child's output pipes open. */
 const CLOSE_AFTER_EXIT_GRACE_MS = 500;
 
+export type LaunchOutcome =
+    | { started: true }
+    | { started: false; error: string; code: string };
+
 export class RunningProcess extends vscode.Disposable {
     private child: cp.ChildProcessWithoutNullStreams | null = null;
     private fileName: string = "";
@@ -52,8 +56,16 @@ export class RunningProcess extends vscode.Disposable {
     private cancelled = false;
     private settled = true;
     private spawnFailed = false;
+    private spawned = false;
     private stdinErrorReported = false;
     private helloSeen = false;
+    private launchResolver: ((outcome: LaunchOutcome) => void) | undefined;
+
+    private settleLaunch = (outcome: LaunchOutcome) => {
+        const resolve = this.launchResolver;
+        this.launchResolver = undefined;
+        resolve?.(outcome);
+    };
 
     constructor(view: BaseView, callOnDispose: () => any) {
         super(callOnDispose);
@@ -361,7 +373,7 @@ export class RunningProcess extends vscode.Disposable {
         }
     };
 
-    run = async (filePath: string) => {
+    run = async (filePath: string, agentNotice?: string): Promise<LaunchOutcome> => {
         this.clearCloseAfterExitTimer();
         this.exitCode = null;
         this.clearStdoutIdleFlush();
@@ -374,16 +386,19 @@ export class RunningProcess extends vscode.Disposable {
         this.cancelled = false;
         this.settled = false;
         this.spawnFailed = false;
+        this.spawned = false;
         this.stdinErrorReported = false;
         this.helloSeen = false;
         this.view?.messageToOutput(commands.script.start(filePath));
+        if (agentNotice) this.view?.messageToOutput(commands.log.info(agentNotice), "agent");
         this.killRequested = false;
+        const launch = new Promise<LaunchOutcome>((resolve: (outcome: LaunchOutcome) => void) => { this.launchResolver = resolve; });
         try {
             const scriptUri = vscode.Uri.file(filePath);
             const config = vscode.workspace.getConfiguration("interactiveScript", scriptUri);
             const result = await buildProcessSpec(scriptUri, config);
-            if (this.cancelled || this.settled) return;
-            if (!result.ok) { this.failLaunch(result.message); return; }
+            if (this.cancelled || this.settled) return await launch;
+            if (!result.ok) { this.failLaunch(result.message, "launch-failed"); return await launch; }
             const spec = result.spec;
             this.view?.messageToOutput(commands.log.log([
                 { text: `[ ${this.fileName} ]`, styles: { color: "lightseagreen" } },
@@ -394,21 +409,33 @@ export class RunningProcess extends vscode.Disposable {
                 child = cp.spawn(spec.executable, spec.args, {
                     cwd: spec.cwd, env: spec.env, shell: false, windowsHide: true, ...spec.spawnOptions,
                 });
-            } catch (error) { this.failLaunch(this.launchErrorMessage(error, spec.executable, spec.cwd)); return; }
+            } catch (error) { this.failLaunch(this.launchErrorMessage(error, spec.executable, spec.cwd), "spawn-failed"); return await launch; }
             this.child = child;
-            this.launchPending = false;
             child.on("error", (error) => {
                 if (this.settled) return;
                 this.spawnFailed = true;
-                this.failLaunch(this.launchErrorMessage(error, spec.executable, spec.cwd));
+                const message = this.launchErrorMessage(error, spec.executable, spec.cwd);
+                if (!this.spawned) this.failLaunch(message, "spawn-failed");
+                else {
+                    this.view?.messageToOutput(commands.log.error(message));
+                    this.dispose();
+                }
+            });
+            child.once("spawn", () => {
+                if (this.settled) return;
+                this.spawned = true;
+                this.launchPending = false;
+                this.settleLaunch({ started: true });
             });
             child.stdin.on("error", this.logStdinError);
             child.stdout.on("data", this.onStdout);
             child.stderr.on("data", this.onStderr);
             child.on("exit", this.onExit);
             child.on("close", this.onClose);
+            return await launch;
         } catch (error) {
-            if (!this.cancelled && !this.settled) this.failLaunch(`Could not prepare script launch: ${error instanceof Error ? error.message : String(error)}`);
+            if (!this.cancelled && !this.settled) this.failLaunch(`Could not prepare script launch: ${error instanceof Error ? error.message : String(error)}`, "launch-failed");
+            return await launch;
         }
     };
 
@@ -417,14 +444,16 @@ export class RunningProcess extends vscode.Disposable {
         return `Could not start ${executable} from working directory ${cwd}: ${detail}. Check the runtime installation, PATH and workingDirectory setting.`;
     };
 
-    private failLaunch = (message: string) => {
+    private failLaunch = (message: string, code: string) => {
         if (this.settled) return;
         this.view?.messageToOutput(commands.log.error(message));
+        this.settleLaunch({ started: false, error: message, code });
         this.finishWithoutChild();
     };
 
     private finishWithoutChild = () => {
         if (this.settled) return;
+        this.settleLaunch({ started: false, error: "Script launch was cancelled.", code: "cancelled" });
         this.settled = true;
         this.launchPending = false;
         this.isRunning = false;
@@ -580,6 +609,7 @@ export class RunningProcess extends vscode.Disposable {
     };
 
     dispose = (): any => {
+        this.settleLaunch({ started: false, error: "Script view was closed before the process started.", code: "view-disposed" });
         if (this.launchPending) this.cancelled = true;
         if (this.child) this.killProcess(this.child);
         this.child = null;

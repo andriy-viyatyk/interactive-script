@@ -31,7 +31,9 @@ User documentation: `README.md` (Marketplace page) and `documentation/*.md`.
 
 ```
 src/                 extension host: code-runner/ (processLaunch.ts: how each language starts; RunningProcess.ts:
-                     protocol), web-view/ (views, CSP), utils/ (hostCommands.ts: commands both webview and script send)
+                     protocol), web-view/ (views, CSP), utils/ (hostCommands.ts: commands both webview and script send),
+                     agent/ (the interactiveScript.call command: ai-vision tree with panel, scripts, grid, guides;
+                     callAdapter.ts owns input, trust and the agentAccess setting; panelMirror.ts records the panel)
 shared/              protocol: command types used by the host, the webview and the JS library
 shared_internal/     host ↔ webview messages for the grid editor
 webview-ui/          the webview (React today; see the roadmap), builds into ../media
@@ -67,7 +69,7 @@ change by running it:
   VS Code. Build first (`npm run compile`, and `npm run build` in `webview-ui` for webview changes).
 
   ```bash
-  node tools/dev-instance/index.mjs start            # [--workspace <dir>] [--fresh]
+  node tools/dev-instance/index.mjs start            # [--workspace <dir> | --restricted] [--extension <dir> ...] [--fresh]
   node tools/dev-instance/index.mjs start --fresh --vsix <path>  # run the installed VSIX in the isolated profile
   node tools/dev-instance/index.mjs screenshot out.png
   node tools/dev-instance/index.mjs eval '<js>'      # in the workbench page
@@ -100,6 +102,10 @@ change by running it:
   into the isolated extensions directory with the matching VS Code CLI and omits `--extensionDevelopmentPath`.
   Stop a running instance before requesting `--vsix`; `restart --hard` retains the installed mode and VSIX path.
   `--build` recompiles source but does not rebuild or reinstall an existing VSIX. Paths with spaces are supported.
+  `start --restricted` copies the dedicated fixture into a unique OS temp folder with workspace trust enabled; it
+  cannot be combined with `--workspace`. Repeat `--extension <dir>` to load additional development extensions; this
+  cannot be combined with `--no-extension` or `--vsix`, and hard restart preserves these paths and creates a fresh
+  restricted workspace.
   Parallel agents use their own instance:
   `DEV_INSTANCE=<name> DEV_CDP_PORT=<port> DEV_INSPECT_PORT=<port>`. Always `stop` the instance when done.
 - **Repro scripts** in `tools/repro/` and `tools/repro-webview/` (see the review reports for how each is run). A fix

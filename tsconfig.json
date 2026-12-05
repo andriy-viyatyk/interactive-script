@@ -1,7 +1,7 @@
 {
     "compilerOptions": {
         "target": "ES6",
-        "module": "commonjs",
+        "module": "Node16",
         "lib": ["ES2020"],
         "outDir": "out",
         "rootDir": ".",

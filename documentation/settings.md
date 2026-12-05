@@ -6,6 +6,13 @@
 
 ## Interactive Script Settings
 
+### `interactiveScript.agentAccess`
+- **Type**: `boolean`
+- **Default**: `true`
+- **Scope**: user settings only (a workspace cannot change it)
+- **Description**: Allows AI agents, boards and other extensions to use the Script UI panel through the
+  `interactiveScript.call` command. When `false`, every call is refused. See [Agent and Board Access](agent-access.md).
+
 ### `interactiveScript.workingDirectory`
 - **Type**: `string`
 - **Default**: `workspace`

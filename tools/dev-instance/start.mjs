@@ -12,6 +12,7 @@ import {
   parseArgs,
   readyTimeoutMs,
   repoRoot,
+  restrictedWorkspace,
   userDataDir,
 } from './config.mjs';
 import { waitReady } from './ready.mjs';
@@ -84,13 +85,28 @@ function resolveWorkspace(requested) {
  * itself is usually trusted in the test profile.
  */
 function createUntrustedWorkspace() {
-  const target = path.join(os.tmpdir(), 'pboards-untrusted', `ws-${Date.now()}`);
-  fs.mkdirSync(target, { recursive: true });
-  fs.cpSync(defaultWorkspace, target, {
-    recursive: true,
-    filter: (src) => !['link-out', 'probe-write.txt'].includes(path.basename(src)),
-  });
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), 'interactive-script-untrusted-'));
+  fs.cpSync(restrictedWorkspace, target, { recursive: true });
   return target;
+}
+
+function collectRepeatedFlag(args, flag) {
+  const values = [];
+  const remaining = [];
+  for (let index = 0; index < args.length; index++) {
+    if (args[index] !== `--${flag}`) {
+      remaining.push(args[index]);
+      continue;
+    }
+    const value = args[index + 1];
+    if (!value || value.startsWith('--')) throw new Error(`--${flag} requires a directory`);
+    values.push(path.resolve(value));
+    index++;
+  }
+  for (const value of values) {
+    if (!fs.existsSync(value) || !fs.statSync(value).isDirectory()) throw new Error(`Extension directory does not exist: ${value}`);
+  }
+  return { values, remaining };
 }
 
 function printSummary(state, hostPid) {
@@ -111,13 +127,18 @@ export async function start(args) {
   if (vsixIndex !== -1 && (!args[vsixIndex + 1] || args[vsixIndex + 1].startsWith('--'))) {
     throw new Error('--vsix requires a path');
   }
-  const { flags } = parseArgs(args, ['workspace', 'timeout', 'vsix']);
+  const extensions = collectRepeatedFlag(args, 'extension');
+  const { flags } = parseArgs(extensions.remaining, ['workspace', 'timeout', 'vsix']);
   if (flags.vsix === true || flags.vsix === '') {
     throw new Error('--vsix requires a path');
   }
   if (flags.vsix && flags['no-extension']) {
     throw new Error('--vsix cannot be combined with --no-extension');
   }
+  if (extensions.values.length && (flags['no-extension'] || flags.vsix)) {
+    throw new Error('--extension cannot be combined with --no-extension or --vsix');
+  }
+  if (flags.restricted && flags.workspace) throw new Error('--restricted cannot be combined with --workspace');
   const timeoutMs = flags.timeout ? Number(flags.timeout) * 1000 : readyTimeoutMs;
 
   const existing = readState();
@@ -158,11 +179,7 @@ export async function start(args) {
   if (vsixPath) {
     installVsix(exePath, vsixPath);
   }
-  if (flags.restricted) {
-    // The upstream tool copies its sample workspace for Restricted Mode; here the default workspace is the repo itself.
-    throw new Error('--restricted is not supported in this repo');
-  }
-  const restricted = false;
+  const restricted = Boolean(flags.restricted);
   seedSettings(restricted);
   const workspace = restricted ? createUntrustedWorkspace() : resolveWorkspace(flags.workspace);
 
@@ -180,6 +197,7 @@ export async function start(args) {
   ];
   if (!flags['no-extension'] && !vsixPath) {
     launchArgs.push(`--extensionDevelopmentPath=${repoRoot}`);
+    for (const extensionPath of extensions.values) launchArgs.push(`--extensionDevelopmentPath=${extensionPath}`);
   }
   launchArgs.push(workspace);
 
@@ -193,6 +211,7 @@ export async function start(args) {
     userDataDir,
     workspace,
     restricted,
+    extraExtensionPaths: extensions.values,
     exePath,
     extensionMode: vsixPath ? 'vsix' : flags['no-extension'] ? 'none' : 'development',
     vsixPath,

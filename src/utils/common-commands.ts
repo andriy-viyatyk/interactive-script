@@ -48,7 +48,7 @@ export const handleWindowGridCommand = async (message: WindowGridCommand) => {
                     viewColumn: vscode.ViewColumn.One,
                 }
             );
-            return;
+            return untitledUri;
         } finally {
             reservedUntitledGridUris.delete(uriKey);
         }

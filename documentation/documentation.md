@@ -14,6 +14,8 @@
     * Information on configuring the "Interactive Script" VS Code extension.
 * [**Grid Editor**](grid.md)
     * Hotkeys
+* [**Agent and Board Access**](agent-access.md)
+    * How AI agents and Persephone Boards use the Script UI panel through `interactiveScript.call`, and what they cannot do.
 
 ---
 

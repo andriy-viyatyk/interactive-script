@@ -27,6 +27,10 @@ Current libraries announce their protocol version when a script starts, and the 
   - Programmatically opening a grid or text block in a central editor tab
   - Progress bars
 - Integrated **grid editor** for direct editing of JSON or CSV files, offering powerful filtering and sorting capabilities.
+- **Agent and board access**: AI agents and [Persephone Boards](https://github.com/andriy-viyatyk/vscode-persephone-boards)
+  can write to the Script UI panel, ask you questions in dialogs, run workspace scripts and open grids through the
+  `interactiveScript.call` command. Dialogs still need your click; turn it off with `interactiveScript.agentAccess`.
+  See [Agent and Board Access](documentation/agent-access.md).
 
 ## Documentation
 [Contents](documentation/documentation.md)

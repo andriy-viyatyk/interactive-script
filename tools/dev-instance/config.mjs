@@ -11,6 +11,7 @@ export const stateFile = path.join(instanceDir, 'state.json');
 export const screenshotsDir = path.join(instanceDir, 'screenshots');
 export const defaultWorkspace = repoRoot;
 export const fallbackWorkspace = path.join(instanceDir, 'workspace');
+export const restrictedWorkspace = path.join(repoRoot, 'tools', 'dev-instance', 'fixtures', 'restricted');
 export const readyTimeoutMs = 60_000;
 export const extensionId = 'andriy-viyatyk.interactive-script';
 export const channelName = 'Script UI';
