@@ -6,12 +6,14 @@ import { WebViewInput } from "../../shared/types";
 
 export class OutputView extends BaseView implements vscode.WebviewViewProvider {
     resolveWebviewView(webviewView: vscode.WebviewView | vscode.WebviewPanel): void {
+        this.resetLifecycle();
         this.type = "output";
         this.isBottomPanel = true;
         this.panel = webviewView;
         this.panel.title = "Script UI";
         this.panel.webview.options = {
             enableScripts: true,
+            localResourceRoots: [vscode.Uri.file(path.join(this.context.extensionUri.fsPath, "media"))],
         };
 
         const webViewInput: WebViewInput = {
@@ -22,7 +24,8 @@ export class OutputView extends BaseView implements vscode.WebviewViewProvider {
         this.panelCreated();
     }
 
-    createOutputPanel = (filePath: string) => {
+    createOutputPanel(filePath: string) {
+        this.ownScriptPath = filePath;
         const fileName = path.basename(filePath);
 
         this.createPanel(
@@ -40,5 +43,5 @@ export class OutputView extends BaseView implements vscode.WebviewViewProvider {
             },
             vscode.ViewColumn.Two
         );
-    };
+    }
 }

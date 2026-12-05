@@ -666,6 +666,7 @@ The grid displayed in the new window offers comprehensive functionality, similar
 
 * **Separate VS Code Window**: This method is specifically designed to open the grid content in a completely new VS Code editor tab, providing ample space for data exploration.
 * **Non-Blocking**: The script continues execution as soon as the command to open the new window is sent. It does not pause to wait for any user interaction with the opened grid.
+* **One tab per call**: The grid opens as an untitled `<title>.grid.json` document (`data.grid.json` without a title). If a grid with that name is still open, for example from an earlier run, the new grid gets the next free name (`Report-2.grid.json`, `Report-3.grid.json`, …), so earlier grids are kept.
 
 **Usage Examples:**
 For an example demonstrating how to use `ui.window.showGrid()` to open a JSON array as a grid in a new VS Code window, please refer to the [Show Grid Demo Script](../demo/components/ui.window.showGrid.ts).

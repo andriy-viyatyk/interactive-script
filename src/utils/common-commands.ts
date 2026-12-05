@@ -11,30 +11,75 @@ import { FileSaveCommand } from "../../shared/commands/file-save";
 import { FileOpenFolderCommand } from "../../shared/commands/file-openFolder";
 import { FileExistsCommand } from "../../shared/commands/file-exists";
 
+const reservedUntitledGridUris = new Set<string>();
+
 export const handleWindowGridCommand = async (message: WindowGridCommand) => {
     let title = uiTextToString(message.data?.title);
     title = title.replace(/[^\w.-]/g, '_');  // replace potentially invalid characters with underscore
     title = title.replace(/_+/g, '_'); // replace multiple underscore with single
     title = title.replace(/^_+|_+$/g, ''); // trim leading/trailing underscores
     title = title || "data"; 
-    const fileName = `${title}.grid.json`;
     const initialContent = JSON.stringify(message.data?.data ?? [], null, 4);
-    const untitledUri = vscode.Uri.parse(`untitled:${fileName}`);
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const untitledUri = reserveFirstFreeUntitledGridUri(title);
+        const uriKey = untitledUri.toString();
+        try {
+            // A document could have opened after name selection but before this async open completes.
+            if (hasOpenDocument(untitledUri)) continue;
+            const document = await vscode.workspace.openTextDocument(untitledUri);
+            if (hasOtherOpenDocument(untitledUri, document) || document.getText() !== "") continue;
 
-    const edit = new vscode.WorkspaceEdit();
-    edit.insert(untitledUri, new vscode.Position(0, 0), initialContent);
-    await vscode.workspace.applyEdit(edit);
+            const edit = new vscode.WorkspaceEdit();
+            edit.replace(
+                untitledUri,
+                new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length)),
+                initialContent
+            );
+            if (!(await vscode.workspace.applyEdit(edit))) {
+                throw new Error(`Unable to initialize untitled grid ${untitledUri.toString()}`);
+            }
 
-    await vscode.commands.executeCommand(
-        "vscode.openWith",
-        untitledUri,
-        "interactiveScript.gridEditor",
-        {
-            preview: false,
-            viewColumn: vscode.ViewColumn.One,
+            await vscode.commands.executeCommand(
+                "vscode.openWith",
+                untitledUri,
+                "interactiveScript.gridEditor",
+                {
+                    preview: false,
+                    viewColumn: vscode.ViewColumn.One,
+                }
+            );
+            return;
+        } finally {
+            reservedUntitledGridUris.delete(uriKey);
         }
-    );
+    }
+    throw new Error(`Unable to find a free untitled grid name for ${title}`);
 };
+
+function reserveFirstFreeUntitledGridUri(title: string): vscode.Uri {
+    for (let suffix = 1; ; suffix++) {
+        const fileName = `${title}${suffix === 1 ? "" : `-${suffix}`}.grid.json`;
+        const candidate = vscode.Uri.parse(`untitled:${fileName}`);
+        const key = candidate.toString();
+        if (reservedUntitledGridUris.has(key) || hasOpenDocument(candidate)) continue;
+        reservedUntitledGridUris.add(key);
+        return candidate;
+    }
+}
+
+function hasOpenDocument(uri: vscode.Uri): boolean {
+    const key = uri.toString();
+    return vscode.workspace.textDocuments.some(document =>
+        document.uri.scheme === "untitled" && document.uri.toString() === key
+    );
+}
+
+function hasOtherOpenDocument(uri: vscode.Uri, document: vscode.TextDocument): boolean {
+    const key = uri.toString();
+    return vscode.workspace.textDocuments.some(openDocument =>
+        openDocument !== document && openDocument.uri.scheme === "untitled" && openDocument.uri.toString() === key
+    );
+}
 
 export const handleWindowTextCommand = async (message: WindowTextCommand) => {
     if (vars.extensionContext) {

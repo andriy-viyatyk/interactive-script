@@ -15,7 +15,6 @@ Overview of active and planned epics and tasks.
 
 Roadmap phases, not yet split into epics and tasks:
 
-- [ ] [Phase 2 — Extension host refactoring](roadmap.md#phase-2--extension-host-refactoring)
 - [ ] [Phase 3 — Protocol and libraries](roadmap.md#phase-3--protocol-and-libraries)
 - [ ] [Phase 4 — Tooling and CI](roadmap.md#phase-4--tooling-and-ci)
 - [ ] [Phase 9 — Agent and board access](roadmap.md#phase-9--agent-and-board-access-runs-after-phase-4) (runs after phase 4)

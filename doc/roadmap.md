@@ -83,6 +83,11 @@ instance, and the three packages are published.
 
 Refactoring **C**:
 
+- The JS library works as a default import under Node's native TypeScript/ESM (`import ui from
+  "interactive-script-js"` gets the `ui` object, not the CommonJS exports): today it sets only `exports.default`, so
+  the phase 2 native-Node `.ts` runner cannot run `demo/index.ts` (found in EPIC-002, US-008).
+- Decide whether a JS-library script should end after its last line: the library's stdin reader keeps Node alive, so
+  scripts end only by `process.exit` or Stop today (found in EPIC-002).
 - One protocol definition in `shared/`; each library sends a `hello` with its protocol version first, and the
   extension warns about an incompatible library.
 - Close the parity gaps: PowerShell lacks `clear`, `output.append/clear`, `on.console*` and styled log text; Python's

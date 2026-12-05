@@ -4,20 +4,9 @@ import * as path from "path";
 import { contextScriptRunning } from "../constants";
 import commands from "../../shared/commands";
 import { commandLine } from "../../shared/constants";
-import {
-    isWindowGridCommand,
-    isWindowTextCommand,
-} from "../../shared/commands/window";
 import { ViewMessage } from "../../shared/ViewMessage";
 import { SubscriptionObject } from "../utils/events";
 import { isScriptStopCommand } from "../../shared/commands/script";
-import {
-    handleFileOpenCommand,
-    handleFileOpenFolderCommand,
-    handleFileSaveCommand,
-    handleWindowGridCommand,
-    handleWindowTextCommand,
-} from "../utils/common-commands";
 import {
     isOnConsoleCommand,
     isOnConsoleLogCommand,
@@ -28,14 +17,11 @@ import {
     isOutputCommand,
 } from "../../shared/commands/output";
 import { clearOutput, writeOutput } from "../utils/output-channel";
-import { getPythonPath } from "../utils/python-utils";
-import { WorkingDirectoryType } from "../types";
-import { isFileOpenCommand } from "../../shared/commands/file-open";
-import { isFileSaveCommand } from "../../shared/commands/file-save";
-import { isFileOpenFolderCommand } from "../../shared/commands/file-openFolder";
 import { handleColorCoding } from "./handleColorCoding";
 import { BaseView } from "../web-view/BaseView";
 import { LineReader } from "./LineReader";
+import { buildProcessSpec, killProcessTree } from "./processLaunch";
+import { handleHostCommand } from "../utils/hostCommands";
 
 // Output reader timing and protocol markers.
 /** Flush legacy PowerShell commands that omit their physical newline. */
@@ -58,6 +44,12 @@ export class RunningProcess extends vscode.Disposable {
     private exitCode: number | null = null;
     private closeHandled = false;
     private killRequested = false;
+    private runningState = false;
+    private launchPending = false;
+    private cancelled = false;
+    private settled = true;
+    private spawnFailed = false;
+    private stdinErrorReported = false;
 
     constructor(view: BaseView, callOnDispose: () => any) {
         super(callOnDispose);
@@ -81,7 +73,7 @@ export class RunningProcess extends vscode.Disposable {
     }
 
     get isRunning() {
-        return Boolean(this.child);
+        return this.runningState;
     }
 
     private set isRunning(value: boolean) {
@@ -93,58 +85,21 @@ export class RunningProcess extends vscode.Disposable {
             );
         }
 
-        if (this.child) {
-            this.killProcess(this.child);
-            this.child = null;
-        }
+        this.runningState = value;
     }
 
     stop = () => {
+        if (this.launchPending) {
+            this.cancelled = true;
+            this.finishWithoutChild();
+        }
         if (this.child) {
             this.killProcess(this.child);
         }
     };
 
     private killProcess = (child: cp.ChildProcessWithoutNullStreams) => {
-        if (this.killRequested || child.exitCode !== null || child.signalCode !== null) return;
-        this.killRequested = true;
-
-        let fallbackAttempted = false;
-        const fallbackToChildKill = () => {
-            if (fallbackAttempted || child.exitCode !== null || child.signalCode !== null) return;
-            fallbackAttempted = true;
-            try {
-                child.kill("SIGKILL");
-            } catch (error) {
-                console.error("Stopping script failed", error);
-            }
-        };
-
-        if (process.platform !== "win32" || !child.pid) {
-            fallbackToChildKill();
-            return;
-        }
-
-        try {
-            const killer = cp.spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
-                windowsHide: true,
-                shell: false,
-                stdio: "ignore",
-            });
-            killer.on("error", (error) => {
-                console.error("taskkill failed", error);
-                fallbackToChildKill();
-            });
-            killer.on("close", (code) => {
-                if (code !== 0 && child.exitCode === null && child.signalCode === null) {
-                    console.error(`taskkill exited with code ${code}`);
-                    fallbackToChildKill();
-                }
-            });
-        } catch (error) {
-            console.error("taskkill failed", error);
-            fallbackToChildKill();
-        }
+        killProcessTree(child, () => this.killRequested, () => { this.killRequested = true; });
     };
 
     clear = () => {
@@ -250,10 +205,12 @@ export class RunningProcess extends vscode.Disposable {
         this.clearCloseAfterExitTimer();
         if (this.closeHandled || !this.child) return;
         this.closeHandled = true;
+        this.launchPending = false;
+        this.settled = true;
         this.clearStdoutIdleFlush();
         this.stdoutReader.end();
         this.stderrReader.end();
-        this.view?.messageToOutput(
+        if (!this.spawnFailed) this.view?.messageToOutput(
             commands.log.log([
                 {
                     text: `[ ${this.fileName} ]`,
@@ -367,10 +324,26 @@ export class RunningProcess extends vscode.Disposable {
     };
 
     private sendToProcess = (message: ViewMessage<any>) => {
-        if (this.child) {
-            const line = `${commandLine}${JSON.stringify(message)}\n`;
-            this.child.stdin.write(line);
+        if (!this.child) return;
+        if (!this.child.stdin.writable) {
+            this.logStdinError("stdin is not writable; the script may have exited");
+            return;
         }
+        const line = `${commandLine}${JSON.stringify(message)}\n`;
+        try {
+            this.child.stdin.write(line, (error) => {
+                if (error) this.logStdinError(error);
+            });
+        } catch (error) {
+            this.logStdinError(error);
+        }
+    };
+
+    /** A reply that reaches a script which closed stdin or exited is expected; log it once, never in the panel. */
+    private logStdinError = (error: unknown) => {
+        if (this.stdinErrorReported) return;
+        this.stdinErrorReported = true;
+        console.warn("Script stdin is no longer available:", error instanceof Error ? error.message : String(error));
     };
 
     private onWebViewMessage = (message?: ViewMessage<any>) => {
@@ -391,73 +364,68 @@ export class RunningProcess extends vscode.Disposable {
         this.stdoutReader = new LineReader((line) => this.handleStdoutLine(line));
         this.stderrReader = new LineReader(this.onError);
         this.closeHandled = false;
-        this.isRunning = true;
-        this.view?.messageToOutput(commands.script.start(filePath));
-
-        const config = vscode.workspace.getConfiguration("interactiveScript");
-
-        const fileExtension = path.extname(filePath);
-        let command = "node";
-        let args: string[] = [];
-
-        if (fileExtension === ".ts") {
-            command = "ts-node";
-            args = config.get<string[]>("tsNodeArgs", []);
-        } else if (fileExtension == ".py") {
-            command = await getPythonPath();
-            args = config.get<string[]>("pythonArgs", []);
-        } else if (fileExtension === ".js") {
-            command = "node";
-            args = config.get<string[]>("nodeArgs", []);
-        } else if (fileExtension === ".ps1") {
-            command = "pwsh";
-            args = config.get<string[]>("powershellArgs", [
-                "-ExecutionPolicy",
-                "Bypass",
-            ]);
-            args.push("-File");
-        }
-
-        const workingDirectoryOption =
-            config.get<WorkingDirectoryType>("workingDirectory");
-
-        let workDirectory = path.dirname(filePath);
-        if (workingDirectoryOption !== "file") {
-            const workspaceFolders = vscode.workspace.workspaceFolders;
-            if (workspaceFolders && workspaceFolders.length > 0) {
-                workDirectory = workspaceFolders[0].uri.fsPath;
-            }
-        }
-
-        args.push(filePath);
         this.fileName = path.basename(filePath);
-        this.view?.messageToOutput(
-            commands.log.log([
-                {
-                    text: `[ ${this.fileName} ]`,
-                    styles: { color: "lightseagreen" },
-                },
-                ` "${command}" ${args.map((arg) => ` "${arg}"`).join(" ")}`,
-            ])
-        );
-
+        this.isRunning = true;
+        this.launchPending = true;
+        this.cancelled = false;
+        this.settled = false;
+        this.spawnFailed = false;
+        this.stdinErrorReported = false;
+        this.view?.messageToOutput(commands.script.start(filePath));
         this.killRequested = false;
-        this.child = cp.spawn(
-            `"${command}"`,
-            args.map((arg) => `"${arg}"`),
-            {
-                cwd: workDirectory,
-                shell: true,
-                env: fileExtension === ".py"
-                    ? { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1", PYTHONUNBUFFERED: "1" }
-                    : process.env,
-            }
-        );
+        try {
+            const scriptUri = vscode.Uri.file(filePath);
+            const config = vscode.workspace.getConfiguration("interactiveScript", scriptUri);
+            const result = await buildProcessSpec(scriptUri, config);
+            if (this.cancelled || this.settled) return;
+            if (!result.ok) { this.failLaunch(result.message); return; }
+            const spec = result.spec;
+            this.view?.messageToOutput(commands.log.log([
+                { text: `[ ${this.fileName} ]`, styles: { color: "lightseagreen" } },
+                ` ${spec.displayCommand}`,
+            ]));
+            let child: cp.ChildProcessWithoutNullStreams;
+            try {
+                child = cp.spawn(spec.executable, spec.args, {
+                    cwd: spec.cwd, env: spec.env, shell: false, windowsHide: true, ...spec.spawnOptions,
+                });
+            } catch (error) { this.failLaunch(this.launchErrorMessage(error, spec.executable, spec.cwd)); return; }
+            this.child = child;
+            this.launchPending = false;
+            child.on("error", (error) => {
+                if (this.settled) return;
+                this.spawnFailed = true;
+                this.failLaunch(this.launchErrorMessage(error, spec.executable, spec.cwd));
+            });
+            child.stdin.on("error", this.logStdinError);
+            child.stdout.on("data", this.onStdout);
+            child.stderr.on("data", this.onStderr);
+            child.on("exit", this.onExit);
+            child.on("close", this.onClose);
+        } catch (error) {
+            if (!this.cancelled && !this.settled) this.failLaunch(`Could not prepare script launch: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    };
 
-        this.child.stdout.on("data", this.onStdout);
-        this.child.stderr.on("data", this.onStderr);
-        this.child.on("exit", this.onExit);
-        this.child.on("close", this.onClose);
+    private launchErrorMessage = (error: unknown, executable: string, cwd: string) => {
+        const detail = error instanceof Error ? error.message : String(error);
+        return `Could not start ${executable} from working directory ${cwd}: ${detail}. Check the runtime installation, PATH and workingDirectory setting.`;
+    };
+
+    private failLaunch = (message: string) => {
+        if (this.settled) return;
+        this.view?.messageToOutput(commands.log.error(message));
+        this.finishWithoutChild();
+    };
+
+    private finishWithoutChild = () => {
+        if (this.settled) return;
+        this.settled = true;
+        this.launchPending = false;
+        this.isRunning = false;
+        this.child = null;
+        this.view?.messageToOutput(commands.script.stop());
+        this.dispose();
     };
 
     // ToDo: Implement debugging for scripts
@@ -564,11 +532,9 @@ export class RunningProcess extends vscode.Disposable {
     private handleCommand = (commandObj: any): boolean => {
         if (!commandObj?.command) return false;
 
-        if (isWindowGridCommand(commandObj)) {
-            handleWindowGridCommand(commandObj);
-        } else if (isWindowTextCommand(commandObj)) {
-            handleWindowTextCommand(commandObj);
-        } else if (isOnConsoleCommand(commandObj)) {
+        if (handleHostCommand(commandObj, (response) => this.sendToProcess(response))) return true;
+
+        if (isOnConsoleCommand(commandObj)) {
             if (isOnConsoleLogCommand(commandObj)) {
                 this.onConsoleLog = commandObj;
             } else {
@@ -578,18 +544,6 @@ export class RunningProcess extends vscode.Disposable {
             writeOutput(commandObj.data ?? "");
         } else if (isOutputClearCommand(commandObj)) {
             clearOutput();
-        } else if (isFileOpenCommand(commandObj)) {
-            handleFileOpenCommand(commandObj, (replayCommand) => {
-                this.sendToProcess(replayCommand);
-            });
-        } else if (isFileSaveCommand(commandObj)) {
-            handleFileSaveCommand(commandObj, (replayCommand) => {
-                this.sendToProcess(replayCommand);
-            });
-        } else if (isFileOpenFolderCommand(commandObj)) {
-            handleFileOpenFolderCommand(commandObj, (replayCommand) => {
-                this.sendToProcess(replayCommand);
-            });
         } else {
             this.view?.messageToOutput(commandObj);
         }
@@ -597,6 +551,11 @@ export class RunningProcess extends vscode.Disposable {
     };
 
     dispose = (): any => {
+        if (this.launchPending) this.cancelled = true;
+        if (this.child) this.killProcess(this.child);
+        this.child = null;
+        this.settled = true;
+        this.launchPending = false;
         this.clearCloseAfterExitTimer();
         this.clearStdoutIdleFlush();
         this.isRunning = false;

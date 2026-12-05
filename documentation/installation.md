@@ -18,14 +18,32 @@ Install the runtime for each language you plan to run, and make sure its command
 | Script | Requirement | Check |
 |---|---|---|
 | `.js` | Node.js | `node --version` |
-| `.ts` | Node.js and globally installed `ts-node` (`npm install -g ts-node typescript`) | `node --version`, `ts-node --version` |
-| `.ps1` | PowerShell 7 | `pwsh --version` |
+| `.ts` | Node.js; local or global `ts-node`, or Node.js with built-in TypeScript type stripping | `node --version`, `ts-node --version` |
+| `.ps1` | PowerShell 7 (`pwsh`); Windows PowerShell (`powershell.exe`) is the Windows fallback | `pwsh --version` |
 | `.py` | Python 3.9 or later | `python --version` |
 
-The Microsoft Python extension (`ms-python.python`) is optional. When installed, Interactive Script uses its selected
-interpreter by default. To choose a different executable, set `interactiveScript.pythonPathSource` to `manual` and
-set `interactiveScript.manualPythonPath` to its path. Without the Python extension, the manual path setting is used;
-its default is `python`. See [settings](settings.md) for Python path and argument settings.
+TypeScript runner order is project-local `ts-node` searched up from the script to its containing workspace, then `ts-node`
+on `PATH`, then Node.js native type stripping when Node is 22.18+, 23.6+ or newer. Native stripping supports erasable
+TypeScript syntax, ignores `tsconfig.json`, and may require explicit import extensions; it does not support every
+feature handled by ts-node. `tsNodeArgs` apply only to ts-node and `nodeArgs` only to Node. `NODE_OPTIONS` or `nodeArgs`
+can disable type stripping, and selection does not guarantee every script will run. ts-node itself requires Node.
+With native Node, the current `interactive-script-js` release must be imported as
+`import pkg from "interactive-script-js"; const ui = pkg.default;` (a plain `import ui from ...` works with ts-node).
+Node also prints a `MODULE_TYPELESS_PACKAGE_JSON` warning for a `.ts` file with `import` syntax unless the nearest
+`package.json` has `"type": "module"`.
+Restart VS Code after changing `PATH`. PowerShell prefers `pwsh`, then uses `powershell.exe` on Windows.
+
+The Microsoft Python extension (`ms-python.python`) is optional. Interactive Script first asks its resource-specific
+environment API for the selected interpreter, then preserves the extension's execution command and all prefix
+arguments, and finally falls back to `manualPythonPath` (default `python`). Setting `pythonPathSource` to `manual`
+bypasses the extension. See [settings](settings.md) for Python path and argument settings.
+
+By default (`workingDirectory: workspace`), scripts run in their containing workspace folder; scripts outside a
+workspace use their own folder. `workingDirectory: file` always uses the script's folder.
+
+On Windows, legacy `.cmd` and `.bat` runtimes use a restricted explicit command wrapper. Arguments containing `%`, `!`,
+quotes, control characters, cmd metacharacters, or unsafe trailing backslashes are refused; install a real executable
+or a resolvable ts-node package when those values are needed.
 
 ## Install the script library
 

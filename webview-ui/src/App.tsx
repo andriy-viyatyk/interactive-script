@@ -1,11 +1,9 @@
-import { isGraphData } from "./components/useGraphData";
 import AsyncComponent from "./controls/AsyncComponent";
 
 export default function App() {
     if (
         window.appInput?.viewType === "graph" ||
-        (window.appInput?.viewType === "json" &&
-            isGraphData(window.appInput?.gridInput?.jsonData))
+        window.initialDocument?.viewKind === "graph"
     ) {
         return (
             <AsyncComponent

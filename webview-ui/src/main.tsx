@@ -11,6 +11,7 @@ import { Global } from '@emotion/react';
 import { globalStyles } from './theme/global-styles.ts';
 import './handleVSCodeDoubleFocus';
 import { showPopupMenu } from './dialogs/showPopupMenu.tsx';
+import { receiveInitialDocument } from './document-bootstrap';
 
 declare function acquireVsCodeApi(): any;
 
@@ -23,6 +24,15 @@ if (typeof acquireVsCodeApi === 'function') {
 if (import.meta.env.MODE === 'development') {
   mockData().then(() => renderApp());
 } else {
+  startApp();
+}
+
+async function startApp() {
+  const appInput = window.appInput;
+  if ((appInput?.viewType === 'grid' || appInput?.viewType === 'json') && appInput.gridInput) {
+    window.initialDocument = await receiveInitialDocument();
+    appInput.viewType = window.initialDocument.viewKind === 'graph' ? 'graph' : window.initialDocument.isCsv ? 'grid' : 'json';
+  }
   renderApp();
 }
 

@@ -19,8 +19,12 @@ view.messageToOutput = (m) => {
 };
 rp.run(file);
 setTimeout(() => {
-  console.log(`shell pid ${rp.child && rp.child.pid}, script pid ${pid} -> pressing Stop`);
+  console.log(`child pid ${rp.child && rp.child.pid}, script pid ${pid} -> pressing Stop`);
   rp.stop();
+  if (!pid) {
+    console.log("script PID was not observed; process-tree state cannot be checked");
+    process.exit(0);
+  }
   setTimeout(() => {
     const alive = cp.execSync(`tasklist /FI "PID eq ${pid}" /NH`).toString();
     console.log("script process after Stop + 8s:", /\d/.test(alive) ? "STILL RUNNING -> " + alive.trim() : "gone");

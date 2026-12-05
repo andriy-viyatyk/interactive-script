@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import * as path from "path";
 import * as fs from "fs";
+import { randomBytes } from "crypto";
 import { v4 } from "uuid";
 
 import { WebViewInput, WebViewType } from "../../shared/types";
@@ -8,22 +9,7 @@ import { Subscription } from "../utils/events";
 import { UiText, uiTextToString, ViewMessage } from "../../shared/ViewMessage";
 import { isViewReadyCommand } from "../../shared/commands/view-ready";
 import { isScriptStartCommand } from "../../shared/commands/script";
-import {
-    isWindowGridCommand,
-    isWindowTextCommand,
-} from "../../shared/commands/window";
-import {
-    handleFileExistsCommand,
-    handleFileOpenCommand,
-    handleFileOpenFolderCommand,
-    handleFileSaveCommand,
-    handleWindowGridCommand,
-    handleWindowTextCommand,
-} from "../utils/common-commands";
-import { isFileOpenCommand } from "../../shared/commands/file-open";
-import { isFileOpenFolderCommand } from "../../shared/commands/file-openFolder";
-import { isFileSaveCommand } from "../../shared/commands/file-save";
-import { isFileExistsCommand } from "../../shared/commands/file-exists";
+import { handleHostCommand } from "../utils/hostCommands";
 
 export interface ViewPanel {
     viewType: string;
@@ -53,6 +39,7 @@ export class BaseView {
     disposed = false;
 
     protected onReady: (() => void) | undefined;
+    protected ownScriptPath?: string;
     whenReady = new Promise<void>((resolve) => {
         this.onReady = resolve;
     });
@@ -66,11 +53,11 @@ export class BaseView {
         });
     }
 
-    messageToOutput = (message: ViewMessage<any, string>) => {
+    messageToOutput(message: ViewMessage<any, string>) {
         this.panel?.webview.postMessage(message);
-    };
+    }
 
-    handleMessage = async (message: ViewMessage<any>) => {
+    async handleMessage(message: ViewMessage<any>) {
         if (message?.command) {
             if (isViewReadyCommand(message)) {
                 this.onReady?.();
@@ -79,84 +66,59 @@ export class BaseView {
             }
 
             if (isScriptStartCommand(message)) {
-                if (message.data) {
+                if (this.ownScriptPath && message.data === this.ownScriptPath) {
                     const codeRunner = (
                         await import("../code-runner/CodeRunner")
                     ).default;
-                    codeRunner.runProcessWithView(message.data, this);
+                    codeRunner.runProcessWithView(this.ownScriptPath, this);
+                } else {
+                    console.warn("Ignored script.start from a webview without a matching separate output file", message.data);
                 }
                 return;
             }
 
-            if (isWindowGridCommand(message)) {
-                handleWindowGridCommand(message);
-                return;
-            }
-
-            if (isWindowTextCommand(message)) {
-                handleWindowTextCommand(message);
-                return;
-            }
-
-            if (isFileOpenCommand(message)) {
-                handleFileOpenCommand(message, (replayMessage) => {
-                    this.messageToOutput(replayMessage);
-                });
-                return;
-            }
-
-            if (isFileOpenFolderCommand(message)) {
-                handleFileOpenFolderCommand(message, (replayMessage) => {
-                    this.messageToOutput(replayMessage);
-                });
-                return;
-            }
-
-            if (isFileSaveCommand(message)) {
-                handleFileSaveCommand(message, (replayMessage) => {
-                    this.messageToOutput(replayMessage);
-                });
-                return;
-            }
-
-            if (isFileExistsCommand(message)) {
-                handleFileExistsCommand(message, (replayMessage) => {
-                    this.messageToOutput(replayMessage);
-                });
-                return;
-            }
+            if (handleHostCommand(message, (response) => this.messageToOutput(response))) return;
 
             this.onOutputMessage.send(message);
         }
-    };
+    }
 
-    protected panelCreated = () => {
+    protected resetLifecycle() {
+        this.disposed = false;
+        this.ownScriptPath = undefined;
+        this.whenReady = new Promise<void>((resolve) => {
+            this.onReady = resolve;
+        });
+    }
+
+    protected panelCreated() {
         const subscriptions: vscode.Disposable[] = [];
-        const messageSubscription = this.panel?.webview.onDidReceiveMessage(
-            this.handleMessage
+        const panel = this.panel;
+        const messageSubscription = panel?.webview.onDidReceiveMessage(
+            this.handleMessage.bind(this)
         );
         if (messageSubscription) {
             subscriptions.push(messageSubscription);
         }
 
-        const disposeSubscription = this.panel?.onDidDispose(() => {
+        const disposeSubscription = panel?.onDidDispose(() => {
             subscriptions.forEach((s) => s.dispose());
             subscriptions.splice(0);
-            this.dispose();
+            if (this.panel === panel) this.dispose();
         });
         if (disposeSubscription) {
             subscriptions.push(disposeSubscription);
         }
 
         this.onPanel.send(this);
-    };
+    }
 
-    protected createPanel = (
+    protected createPanel(
         title: UiText,
         iconPath: vscode.Uri,
         webViewInput: WebViewInput,
         column: vscode.ViewColumn
-    ) => {
+    ) {
         const panel = vscode.window.createWebviewPanel(
             "interactiveScript",
             uiTextToString(title),
@@ -177,13 +139,31 @@ export class BaseView {
 
         this.panelCreated();
         return panel;
-    };
+    }
 
-    protected readonly createPanelHtml = (
+    protected createPanelHtml(
         panel: ViewPanel,
         webViewInput: WebViewInput
-    ) => {
-        const jsonStr = JSON.stringify(webViewInput).replace(/</g, "\\u003c");
+    ) {
+        const metadata: WebViewInput = {
+            viewType: webViewInput.viewType,
+            gridInput: webViewInput.gridInput ? {
+                isCsv: webViewInput.gridInput.isCsv,
+                gridColumns: webViewInput.gridInput.gridColumns,
+                gridTitle: webViewInput.gridInput.gridTitle,
+            } : undefined,
+            outputInput: webViewInput.outputInput ? {
+                withHeader: webViewInput.outputInput.withHeader,
+                title: webViewInput.outputInput.title,
+                filePath: webViewInput.outputInput.filePath,
+            } : undefined,
+            graphInput: webViewInput.graphInput ? {
+                graphTitle: webViewInput.graphInput.graphTitle,
+            } : undefined,
+        };
+        const jsonStr = JSON.stringify(metadata).replace(/</g, "\\u003c");
+        const nonce = randomBytes(16).toString("base64");
+        const policy = `default-src 'none'; img-src ${panel.webview.cspSource} data:; font-src ${panel.webview.cspSource} data:; script-src 'nonce-${nonce}' ${panel.webview.cspSource}; style-src ${panel.webview.cspSource} 'unsafe-inline';`;
 
         // Path to the manifest.json
         const manifestPath = path.join(
@@ -210,20 +190,21 @@ export class BaseView {
             <head>
               <meta charset="UTF-8">
               <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <meta http-equiv="Content-Security-Policy" content="${policy}">
               <title>JSON Grid</title>
               <base href="${mediaBaseUri.toString()}/">
               <link href="${styleFileName}" rel="stylesheet">
-              <script>
+              <script nonce="${nonce}">
                 window.appInput = ${jsonStr};
               </script>
             </head>
             <body>
               <div id="root"></div>
-              <script type="module" src="${scriptFileName}"></script>
+              <script nonce="${nonce}" type="module" src="${scriptFileName}"></script>
             </body>
             </html>
           `;
-    };
+    }
 
     private dispose() {
         if (this.disposed) return;
@@ -238,8 +219,9 @@ export class BaseView {
 export class Views {
     static views: Map<string, BaseView> = new Map<string, BaseView>();
     static output: BaseView | undefined = undefined;
+    private static readonly disposeSubscriptions = new WeakMap<BaseView, { unsubscribe: () => void }>();
 
-    static viewCreated = (view?: BaseView) => {
+    static viewCreated(view?: BaseView) {
         if (!view) {
             return;
         }
@@ -247,28 +229,27 @@ export class Views {
         if (view.panel) {
             this.onPanel(view);
         } else {
-            view.onPanel.subscribe(this.onPanel);
+            view.onPanel.subscribe(this.onPanel.bind(this));
         }
-    };
+    }
 
-    private static readonly onPanel = (view?: BaseView) => {
+    private static onPanel(view?: BaseView) {
         if (!view) {
             return;
         }
         this.setupView(view);
         this.views.set(view.id, view);
+        if (view.isBottomPanel) this.output = view;
     }
 
-    private static readonly setupView = (view: BaseView) => {
-        if (view.isBottomPanel) {
-            this.output = view;
-        }
-
-        view.onDispose.subscribe(() => {
+    private static setupView(view: BaseView) {
+        if (this.disposeSubscriptions.has(view)) return;
+        const subscription = view.onDispose.subscribe(() => {
             this.views.delete(view.id);
             if (view === this.output) {
                 this.output = undefined;
             }
         });
+        this.disposeSubscriptions.set(view, subscription);
     }
 }

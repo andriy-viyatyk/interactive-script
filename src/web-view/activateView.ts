@@ -37,7 +37,7 @@ export function activateView(context: vscode.ExtensionContext) {
     outputView.isBottomPanel = true;
     const disposeOutputView = vscode.window.registerWebviewViewProvider(
         "interactiveScript.bottomPanel",
-        outputView,
+        { resolveWebviewView: outputView.resolveWebviewView.bind(outputView) },
         {
             webviewOptions: { retainContextWhenHidden: true },
         }

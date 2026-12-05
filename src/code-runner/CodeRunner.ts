@@ -5,6 +5,8 @@ import commands from "../../shared/commands";
 import { BaseView, Views } from "../web-view/BaseView";
 import { OutputView } from "../web-view/OutputView";
 
+const VIEW_READY_TIMEOUT_MS = 10_000;
+
 class CodeRunner {
     private runningProcess: Map<string, RunningProcess> = new Map();
     
@@ -30,9 +32,42 @@ class CodeRunner {
         }
     }
 
-    runFile = (filePath: string, inSeparateOutput?: boolean) => {
+    private waitForOutputViewReady = async (timeoutMs: number): Promise<BaseView | undefined> => {
+        const deadline = Date.now() + timeoutMs;
+        while (Date.now() < deadline) {
+            const view = Views.output;
+            if (view && !view.disposed && view.panel) {
+                const ready = await Promise.race([
+                    view.whenReady.then(() => true),
+                    new Promise<false>((resolve) => {
+                        setTimeout(() => resolve(false), Math.min(50, deadline - Date.now()));
+                    }),
+                ]);
+                if (ready && Views.output === view && !view.disposed && view.panel) return view;
+            } else {
+                await new Promise((resolve) => {
+                    setTimeout(resolve, Math.min(50, deadline - Date.now()));
+                });
+            }
+        }
+        return undefined;
+    };
+
+    runFile = async (filePath: string, document: vscode.TextDocument, inSeparateOutput?: boolean) => {
+        if (document.isUntitled) {
+            vscode.window.showErrorMessage("Untitled documents cannot be run.");
+            return;
+        }
+
+        try {
+            if (!(await document.save())) return;
+        } catch (error) {
+            vscode.window.showErrorMessage(`Could not save the script before running: ${error instanceof Error ? error.message : String(error)}`);
+            return;
+        }
+
         if (inSeparateOutput) {
-            this.runSeparate(filePath);
+            await this.runSeparate(filePath);
             return;
         }
 
@@ -42,9 +77,22 @@ class CodeRunner {
             return;
         }
 
-        if (Views.output) {
-            this.runProcessWithView(filePath, Views.output);
+        const currentView = Views.output;
+        if (!currentView || currentView.disposed || !currentView.panel) {
+            try {
+                await vscode.commands.executeCommand("interactiveScript.bottomPanel.focus");
+            } catch (error) {
+                vscode.window.showErrorMessage(`Could not open Script UI: ${error instanceof Error ? error.message : String(error)}`);
+                return;
+            }
         }
+
+        const view = await this.waitForOutputViewReady(VIEW_READY_TIMEOUT_MS);
+        if (!view) {
+            vscode.window.showErrorMessage("Script UI did not become ready within 10 seconds. Try opening the Script UI view and running again.");
+            return;
+        }
+        this.runProcessWithView(filePath, view);
     };
 
     stop = () => {

@@ -2,8 +2,8 @@
 // usage: node e2e.js <script> [timeoutMs]
 const path = require("path");
 const { RunningProcess, fakeView, calls } = require("./harness");
-// Windows PowerShell 5.1 stands in for pwsh 7 via shim/pwsh.cmd (pwsh is not installed here)
-if (!process.env.NO_SHIM) process.env.PATH = path.join(__dirname, "shim") + path.delimiter + process.env.PATH;
+// Opt in to the legacy Windows PowerShell 5.1 shim only when explicitly requested.
+if (process.env.LEGACY_SHIM) process.env.PATH = path.join(__dirname, "shim") + path.delimiter + process.env.PATH;
 
 process.env.PYTHONPATH = [path.resolve(__dirname, "../../interactive-script-py"), path.join(__dirname, "pystub")].join(path.delimiter);
 process.on("uncaughtException", (e) => console.log("  [UNCAUGHT in extension host] " + e.code + " " + e.message));

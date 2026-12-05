@@ -152,61 +152,68 @@
             "title": "Interactive Script Settings",
             "properties": {
                 "interactiveScript.workingDirectory": {
+                    "scope": "resource",
                     "type": "string",
                     "default": "workspace",
                     "enum": [
                         "workspace",
                         "file"
                     ],
-                    "markdownDescription": "Specifies the working directory for script execution.",
+                    "markdownDescription": "Specifies the working directory for script execution. `workspace` uses the workspace folder containing the script, or the script's folder when it is outside a workspace; `file` always uses the script's folder.",
                     "enumDescriptions": [
-                        "Uses the VS Code workspace folder as the working directory.",
+                        "Uses the VS Code workspace folder containing the script, or the script's folder when outside a workspace.",
                         "Uses the directory of the currently running script as the working directory."
                     ]
                 },
                 "interactiveScript.pythonPathSource": {
+                    "scope": "resource",
                     "type": "string",
                     "enum": [
                         "extension",
                         "manual"
                     ],
                     "default": "extension",
-                    "markdownDescription": "Determines how the Python executable path is resolved.",
+                    "markdownDescription": "Determines Python lookup: the Python extension's resource-specific environment API, then its execution command prefix, then manualPythonPath (or `python`). `manual` bypasses the Python extension.",
                     "enumDescriptions": [
                         "Automatically uses the Python extension (ms-python.python) to determine the path.",
                         "Manually specify the path to the Python executable."
                     ]
                 },
                 "interactiveScript.manualPythonPath": {
+                    "scope": "resource",
                     "type": "string",
                     "default": "python",
-                    "markdownDescription": "Manually specify the full path to the Python executable. This path is used when 'Python Path Source' is set to 'manual', or as a fallback if the Python extension (ms-python.python) is not found or fails to provide a path."
+                    "markdownDescription": "Python executable used in manual mode and as fallback after the Python extension APIs are unavailable. Extension command prefixes are preserved as separate arguments."
                 },
                 "interactiveScript.nodeArgs": {
+                    "scope": "resource",
                     "type": "array",
                     "items": {
                         "type": "string"
                     },
                     "default": [],
-                    "markdownDescription": "Additional command-line arguments to pass to the `node` executable. E.g., `[\"--inspect\", \"--no-warnings\"]`"
+                    "markdownDescription": "Additional arguments for Node running `.js` scripts or a `.ts` script selected for native Node type stripping. Not passed to ts-node. E.g., `[\"--inspect\", \"--no-warnings\"]`"
                 },
                 "interactiveScript.tsNodeArgs": {
+                    "scope": "resource",
                     "type": "array",
                     "items": {
                         "type": "string"
                     },
                     "default": [],
-                    "markdownDescription": "Additional command-line arguments to pass to the `ts-node` executable. E.g., `[\"--transpile-only\"]`"
+                    "markdownDescription": "Additional arguments for ts-node only (local before PATH). Not passed to native Node. E.g., `[\"--transpile-only\"]`"
                 },
                 "interactiveScript.pythonArgs": {
+                    "scope": "resource",
                     "type": "array",
                     "items": {
                         "type": "string"
                     },
                     "default": [],
-                    "markdownDescription": "Additional command-line arguments to pass to the `python` executable. E.g., `[\"-u\", \"-OO\"]`"
+                    "markdownDescription": "Additional arguments after the selected Python executable's command prefix and before the script. E.g., `[\"-u\", \"-OO\"]`"
                 },
                 "interactiveScript.powershellArgs": {
+                    "scope": "resource",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -215,7 +222,7 @@
                         "-ExecutionPolicy",
                         "Bypass"
                     ],
-                    "markdownDescription": "Additional command-line arguments to pass to the `pwsh` executable. E.g., `[\"-NoLogo\", \"-ExecutionPolicy\", \"Bypass\"]`"
+                    "markdownDescription": "Additional arguments for `pwsh`, or Windows `powershell.exe` when `pwsh` is absent. E.g., `[\"-NoLogo\", \"-ExecutionPolicy\", \"Bypass\"]`"
                 }
             }
         }

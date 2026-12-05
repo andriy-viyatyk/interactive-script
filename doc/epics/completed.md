@@ -2,6 +2,29 @@
 
 Completed epics, newest first.
 
+## EPIC-002 — [Extension host refactoring (roadmap phase 2)](EPIC-002.md)
+
+**Completed 2026-12-05.** Planned and implemented by Codex (plans on the policy model, implementation on Luna); led,
+reviewed and verified by Claude. No version bumps and no release.
+
+- [x] [US-008: Process-launch module](../tasks/US-008-process-launch/README.md) — no shell (`report%OS%.js` and
+  `a&b (copy).js` run literally), project-local ts-node → PATH ts-node → native Node type stripping, `pwsh` →
+  `powershell.exe`, one validated `cmd.exe` wrapper for batch runtimes, workspace folder of the script as cwd, Python
+  environments API, clear launch errors, stdin errors logged. E9, E10, E14, E17.
+- [x] [US-009: `BaseView` lifecycle, run before the panel exists, one command-handler map](../tasks/US-009-view-lifecycle/README.md)
+  — hide/show/hide then run works, Run Script opens the panel on a fresh window, unsaved edits are saved and run,
+  `view.ready` reaches the grid's base class, `src/utils/hostCommands.ts`. E7, E8, E19.
+- [x] [US-010: Grid editor sync by content](../tasks/US-010-grid-sync/README.md) — echoes 1/2/2 → 0/1/0 (webview
+  edit / outside edit / save), two editors on one file stay in sync, `Report-2.grid.json` for a second
+  `window.showGrid`, file name as tab title. E5, E13, E16.
+- [x] [US-011: Webview CSP and resource roots; document sent after `view-ready`](../tasks/US-011-webview-hardening/README.md)
+  — nonce CSP on every webview (`eval` blocked), `media/` as the only resource root, `script.start` only for a separate
+  panel's own file, a 100k-row grid opens with an 88 KB webview document. E20.
+
+Verified with the repro scripts, the JS/Python/PowerShell demos and the isolated VS Code test instance (each task's
+"Verification" section). Left open: the epic's "Found, not in scope" (JS library default import under native Node →
+phase 3; PowerShell 7, the Python environments API and a real multi-root workspace not tested).
+
 ## EPIC-001 — [Patch release (roadmap phase 1)](EPIC-001.md)
 
 **Completed 2026-12-05.** Planned and implemented by Codex (plans on Terra, implementation on Luna); led, reviewed and

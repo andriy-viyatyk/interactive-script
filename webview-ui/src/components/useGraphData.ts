@@ -1,31 +1,11 @@
-export function isGraphData(data: any) {
-    if (!data || typeof data !== "object") {
-        return false;
-    }
-    if (!Array.isArray(data.nodes) || !Array.isArray(data.links)) {
-        return false;
-    }
+import { isGraphData } from "../document-bootstrap";
 
-    return (
-        (data.nodes as Array<any>).length === 0 ||
-        (data.nodes as Array<any>)
-            .slice(0, 10)
-            .every((node) => node.id && typeof node.id === "string")
-    ) && (
-        (data.links as Array<any>).length === 0 ||
-        (data.links as Array<any>)
-            .slice(0, 10)
-            .every(
-                (link) =>
-                    link.source &&
-                    typeof link.source === "string" &&
-                    link.target &&
-                    typeof link.target === "string"
-            )
-    );
-}
+export { isGraphData } from "../document-bootstrap";
 
 export function getGraphData(){
+    if (window.initialDocument?.viewKind === "graph" && isGraphData(window.initialDocument.graphData)) {
+        return { data: window.initialDocument.graphData, title: window.appInput?.gridInput?.gridTitle };
+    }
     let data = window.appInput?.graphInput?.jsonData;
     let title = window.appInput?.graphInput?.graphTitle;
     if (isGraphData(data)) {

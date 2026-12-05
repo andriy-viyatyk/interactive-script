@@ -5,12 +5,15 @@ import { BaseView } from "./BaseView";
 import { WebViewInput } from "../../shared/types";
 import { gridEditorChangedCommand, GridEditorSaveAsData, isGridEditorChangedCommand, isGridEditorCommand, isGridEditorSaveAsCommand } from "../../shared_internal/grid-editor-commands";
 import { ViewMessage } from "../../shared/ViewMessage";
+import { isViewReadyCommand } from "../../shared/commands/view-ready";
 import { checkEditorAssociations } from "../utils/utils";
 
 export class GridView extends BaseView implements vscode.CustomTextEditorProvider {
     private document: vscode.TextDocument | undefined;
     private isCsv = false;
-    private skipDocumentChange = false;
+    private lastWebviewText: string | undefined;
+    private documentUpdateQueue: Promise<void> = Promise.resolve();
+    private latestDocumentUpdate = 0;
 
     public async resolveCustomTextEditor(
         document: vscode.TextDocument,
@@ -23,28 +26,27 @@ export class GridView extends BaseView implements vscode.CustomTextEditorProvide
         this.type = this.isCsv ? "grid" : "json";
 
         this.panel = webviewPanel;
-        this.panel.title = document.fileName;
         this.panel.webview.options = {
             enableScripts: true,
+            localResourceRoots: [vscode.Uri.file(path.join(this.context.extensionUri.fsPath, "media"))],
         };
 
-        const data = this.getDocumentData(document);
+        this.lastWebviewText = document.getText();
 
         const webViewInput: WebViewInput = {
             viewType: this.type,
             gridInput: {
-                jsonData: this.isCsv ? undefined : data,
-                csvData: this.isCsv ? data : undefined,
+                isCsv: this.isCsv,
                 gridColumns: undefined,
-                gridTitle: document.fileName,
+                gridTitle: path.basename(document.fileName),
             },
         }
         this.createPanelHtml(this.panel, webViewInput);
 
         this.panelCreated();
 
-        const changeSubscription = vscode.workspace.onDidChangeTextDocument(e => {
-            if (e.document.uri.toString() === this.document?.uri.toString()) {
+        const changeSubscription = vscode.workspace.onDidChangeTextDocument((e) => {
+            if (e.document.uri.toString() === this.document?.uri.toString() && e.contentChanges.length > 0) {
                 this.documentChanged(e.document);
             }
         });
@@ -55,7 +57,16 @@ export class GridView extends BaseView implements vscode.CustomTextEditorProvide
         }
     }
 
-    handleMessage = async (message: ViewMessage<any, string>) => {
+    override async handleMessage(message: ViewMessage<any, string>) {
+        if (isViewReadyCommand(message as ViewMessage<undefined, any>)) {
+            await super.handleMessage(message as ViewMessage<undefined, any>);
+            if (this.document) {
+                const content = this.document.getText();
+                this.lastWebviewText = content;
+                this.messageToOutput(gridEditorChangedCommand({ content }));
+            }
+            return;
+        }
         if (isGridEditorCommand(message)) {
 
             if (isGridEditorChangedCommand(message) && message.data) {
@@ -67,47 +78,49 @@ export class GridView extends BaseView implements vscode.CustomTextEditorProvide
             return;
         }
 
-        BaseView.prototype.handleMessage?.call(this, message as ViewMessage<any>);
+        await super.handleMessage(message as ViewMessage<any>);
     }
 
-    private documentChanged = (document: vscode.TextDocument) => {
-        if (this.skipDocumentChange) {
-            this.skipDocumentChange = false;
-            return;
-        }
+    private documentChanged(document: vscode.TextDocument) {
         const content = document.getText();
+        if (content === this.lastWebviewText) return;
+        this.lastWebviewText = content;
         this.messageToOutput(gridEditorChangedCommand({ content }));
     }
 
-    private getDocumentData = (document: vscode.TextDocument) => {
-        let data: any = document.getText();
-        if (!this.isCsv) {
-            try {
-                data = data ? JSON.parse(data) : undefined;
-            } catch (e) {
-                console.error("Error parsing JSON for custom editor:", e);
-                vscode.window.showErrorMessage(
-                    `Invalid JSON in ${document.fileName}. Please check the file.`
-                );
-                return;
-            }
-        }
-        return data;
-    }
-
-    private async updateDocumentContent(newContent: string) {
+    private updateDocumentContent(newContent: string) {
         if (!this.document) {
             return;
         }
 
-        this.skipDocumentChange = true;
-        const edit = new vscode.WorkspaceEdit();
-        edit.replace(
-            this.document.uri,
-            new vscode.Range(0, 0, this.document.lineCount, this.document.lineAt(this.document.lineCount - 1).text.length),
-            newContent
-        );
-        await vscode.workspace.applyEdit(edit);
+        const updateId = ++this.latestDocumentUpdate;
+        this.documentUpdateQueue = this.documentUpdateQueue.then(async () => {
+            const document = this.document;
+            if (!document) return;
+
+            const oldText = document.getText();
+            this.lastWebviewText = newContent;
+            if (oldText === newContent) return;
+
+            const edit = new vscode.WorkspaceEdit();
+            edit.replace(
+                document.uri,
+                new vscode.Range(document.positionAt(0), document.positionAt(oldText.length)),
+                newContent
+            );
+
+            let applied = false;
+            try {
+                applied = await vscode.workspace.applyEdit(edit);
+            } catch (error) {
+                console.error("Error updating grid document:", error);
+            }
+            if (!applied && updateId === this.latestDocumentUpdate && this.lastWebviewText === newContent) {
+                // The edit did not land: show the grid what the document really holds.
+                this.lastWebviewText = document.getText();
+                this.messageToOutput(gridEditorChangedCommand({ content: this.lastWebviewText }));
+            }
+        });
     }
 
     private async saveAs(data: GridEditorSaveAsData) {

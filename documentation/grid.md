@@ -12,7 +12,8 @@ file. The grid includes all columns when CSV rows have different lengths, and co
 grid appear in the grid. When headers are enabled, duplicate names receive suffixes such as `x`, `x_2`; those names
 are used when the CSV is saved.
 
-An empty `.grid.csv` opens in CSV mode, but cannot be edited until it has content. JSON must be an array of objects;
+An empty `.grid.csv` opens in CSV mode, but cannot be edited until it has content. An empty `.grid.json` opens as an
+empty grid. JSON must be an array of objects;
 other JSON shapes show **Not tabular JSON** and are read-only. If the JSON text does not parse, the grid shows the
 parse error, keeps the last valid rows visible, and does not write grid changes until the text is valid again. Numeric
 `0` is displayed and can be found with search.

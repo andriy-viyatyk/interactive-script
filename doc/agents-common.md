@@ -30,7 +30,8 @@ User documentation: `README.md` (Marketplace page) and `documentation/*.md`.
 ## Folder structure
 
 ```
-src/                 extension host: code-runner/ (process, protocol), web-view/ (views), utils/
+src/                 extension host: code-runner/ (processLaunch.ts: how each language starts; RunningProcess.ts:
+                     protocol), web-view/ (views, CSP), utils/ (hostCommands.ts: commands both webview and script send)
 shared/              protocol: command types used by the host, the webview and the JS library
 shared_internal/     host ↔ webview messages for the grid editor
 webview-ui/          the webview (React today; see the roadmap), builds into ../media

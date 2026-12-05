@@ -9,7 +9,8 @@ export function activateCodeRunner(context: vscode.ExtensionContext) {
             return;
         }
 
-        const filePath = editor.document.uri.fsPath;
+        const document = editor.document;
+        const filePath = document.uri.fsPath;
         if (!(filePath.endsWith(".ts") || filePath.endsWith(".js") || filePath.endsWith(".py") || filePath.endsWith(".ps1"))) {
             vscode.window.showErrorMessage(
                 "Active file is not a TypeScript, JavaScript, Python or PowerShell file."
@@ -17,15 +18,15 @@ export function activateCodeRunner(context: vscode.ExtensionContext) {
             return;
         }
 
-        return filePath;
+        return { filePath, document };
     }
 
     const runTsFileDisposable = vscode.commands.registerCommand(
         "interactiveScript.runScript",
         () => {
-            const filePath = getActiveScriptFile();
-            if (filePath) {
-                codeRunner.runFile(filePath);
+            const activeScript = getActiveScriptFile();
+            if (activeScript) {
+                codeRunner.runFile(activeScript.filePath, activeScript.document);
             }
         }
     );
@@ -33,9 +34,9 @@ export function activateCodeRunner(context: vscode.ExtensionContext) {
     const runTsFileSeparateDisposable = vscode.commands.registerCommand(
         "interactiveScript.runScriptSeparate",
         () => {
-            const filePath = getActiveScriptFile();
-            if (filePath) {
-                codeRunner.runFile(filePath, true);
+            const activeScript = getActiveScriptFile();
+            if (activeScript) {
+                codeRunner.runFile(activeScript.filePath, activeScript.document, true);
             }
         }
     );

@@ -37,20 +37,26 @@ See the [installation guide](documentation/installation.md) for setup details. I
 1.74 or later and the runtime for the script language:
 
 - `.js`: Node.js on `PATH`.
-- `.ts`: Node.js and globally installed `ts-node` on `PATH` (`npm install -g ts-node typescript`).
-- `.ps1`: PowerShell 7 (`pwsh`) on `PATH`.
-- `.py`: Python 3.9 or later. The Microsoft Python extension is optional and supplies the selected interpreter by
-  default. Without it, configure `interactiveScript.pythonPathSource` and `interactiveScript.manualPythonPath`; the
-  fallback executable is `python`.
+- `.ts`: project-local `ts-node`, then `ts-node` on `PATH`, then Node.js native type stripping (Node 22.18+, 23.6+ or
+  newer). Native stripping supports erasable TypeScript only, ignores `tsconfig.json`, and may require explicit import
+  extensions. `tsNodeArgs` apply to ts-node; `nodeArgs` apply to native Node. ts-node requires Node.
+- `.ps1`: `pwsh` on `PATH`; Windows falls back to `powershell.exe` when `pwsh` is absent.
+- `.py`: Python 3.9 or later. The Microsoft Python extension is optional and supplies the selected interpreter via
+  its environment API, then its execution command and prefix arguments. Manual mode bypasses the extension; final
+  fallback is `python`.
+
+The default `workingDirectory: workspace` uses the workspace folder containing the script, or the script folder when
+outside a workspace. `file` always uses the script folder. Restart VS Code after changing `PATH`.
 
 Interactive scripts also need the appropriate JavaScript or Python package, or the copied PowerShell module.
 
 ## How to use
 
 1. Open a `.js`, `.ts`, `.py`, or `.ps1` file in VS Code.
-2. Open the **"Script UI"** panel (located in the bottom panel).
-3. Click the **"Run"** button in the header of the **"Script UI"** panel to execute the active file.
-4. If your script uses [`interactive-script-js`](https://www.npmjs.com/package/interactive-script-js) (JavaScript/TypeScript), [`interactive-script-py`](https://pypi.org/project/interactive-script-py/) (Python), or [`interactive-script-ps.ps1`](https://github.com/andriy-viyatyk/interactive-script/blob/main/powershell_demo/interactive-script-ps.ps1) (PowerShell), it can send messages to the panel and receive input from the user through the `ui` object.
+2. Click the **"Run"** button in the header of the **"Script UI"** panel (located in the bottom panel), or run
+   **Interactive Script: Run Script** from the Command Palette. The panel opens if it is not visible, and unsaved
+   changes to the file are saved before it runs.
+3. If your script uses [`interactive-script-js`](https://www.npmjs.com/package/interactive-script-js) (JavaScript/TypeScript), [`interactive-script-py`](https://pypi.org/project/interactive-script-py/) (Python), or [`interactive-script-ps.ps1`](https://github.com/andriy-viyatyk/interactive-script/blob/main/powershell_demo/interactive-script-ps.ps1) (PowerShell), it can send messages to the panel and receive input from the user through the `ui` object.
 
 
 #### JavaScript / TypeScript Example:

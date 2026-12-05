@@ -92,7 +92,7 @@ class GridViewModel extends TModel<GridViewState> {
         const { isCsv, withColumns, delimiter } = this.state.get();
         const live = this.liveColumns();
         try {
-            const data = parseEditorContent(this.currentContent, isCsv, withColumns, delimiter, this.gridColumns);
+            const data = parseEditorContent(!isCsv && this.currentContent === "" ? "[]" : this.currentContent, isCsv, withColumns, delimiter, this.gridColumns);
             const rows = data.rows.map((row) => ({ ...row, [idColumnKey]: String(this.maxRowId++) }));
             const mergedColumns = this.mergeColumns(data.columns, live, isCsv);
             const schemaChanged = live.map((column) => String(column.key)).join("\0") !== mergedColumns.map((column) => String(column.key)).join("\0");
@@ -115,11 +115,14 @@ class GridViewModel extends TModel<GridViewState> {
     updateGridData = () => {
         if (!this.initialized) {
             const input = window.appInput?.gridInput;
-            const isCsv = window.appInput?.viewType === "grid";
+            const initialDocument = window.initialDocument;
+            const isCsv = initialDocument ? initialDocument.isCsv : window.appInput?.viewType === "grid";
             this.gridColumns = input?.gridColumns;
             this.gridTitle = input?.gridTitle ?? "";
             this.state.update((s) => { s.isCsv = isCsv; s.title = this.gridTitle; });
-            if (isCsv) {
+            if (initialDocument) {
+                this.currentContent = initialDocument.content;
+            } else if (isCsv) {
                 this.currentContent = input?.csvData ?? "";
             } else if (input?.jsonData !== undefined) {
                 try {
@@ -141,6 +144,7 @@ class GridViewModel extends TModel<GridViewState> {
 
     updateGridDataFromContent = (content?: string) => {
         if (typeof content !== "string") return;
+        if (content === this.currentContent) return;
         this.currentContent = content;
         this.parseCurrentContent();
     };

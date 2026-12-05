@@ -11,6 +11,7 @@ const vscodeStub = {
   commands: { executeCommand: (...a) => { if (a[0] === "setContext") calls.setContext.push(a[2]); return Promise.resolve(); } },
   workspace: {
     getConfiguration: () => ({ get: (k, d) => (k in config ? config[k] : d) }),
+    getWorkspaceFolder: () => undefined,
     workspaceFolders: undefined,
   },
   window: { showErrorMessage: (m) => calls.errors.push(m), createOutputChannel: () => ({ appendLine() {}, clear() {} }) },
