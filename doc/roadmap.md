@@ -131,8 +131,17 @@ dependencies gone (R3/R4/R8), the vanilla kit `webview-ui/src/ui/` and the vanil
 
 ## Phase 6 — Grid editor on av-grid, framework-free (migration step 3)
 
-The vanilla grid editor (`*.grid.json`, `*.grid.csv`): toolbar, search, row count, filter bar, CSV options, Edit
-Columns, copy and save-as menus, saves grouped per action. Fixes B9–B12, B14, B17, B18 and B21 where they remain.
+**Done in [EPIC-007](epics/EPIC-007.md) (2026-12-05).**
+- **What landed.** The `*.grid.json` / `*.grid.csv` editor is framework-free on av-grid (`webview-ui/src/views/grid-editor/`).
+  Row identity sits outside the user's data, so a `#intrnl-id` column round-trips. Each user action is one document
+  save. Edit Columns runs on av-grid. The React grid-editor code is deleted.
+- **Bugs fixed.** B9–B12, B17–B19 and B21 (for the grid editor).
+- **Size.** The grid editor loads 87.0 KB gzipped instead of 157.6 KB, with no React chunk. The Script UI loads
+  157.1 KB and fetches av-grid on its first grid copy or paste.
+- **100k rows.** CSV opens in 405 ms instead of 849 ms. A JSON range delete takes 1000 ms instead of 2151 ms.
+- **Found on the way.** A host CRLF echo (fixed), the clipboard event target in a VS Code webview, and av-grid's
+  `Unknown column` check for empty columns (both worked around; see "av-grid asks").
+- **Left for phase 8.** B14 (date dialogs) and B21 for the Script UI.
 
 Found in EPIC-006: check that a lazily loaded view's own CSS file loads under the webview CSP before relying on per-view
 CSS (the kit's CSS sits in the entry stylesheet today); keep the row id outside the row object if possible
@@ -142,9 +151,21 @@ CSS (the kit's CSS sits in the entry stylesheet today); keep the row id outside 
 **Done when:** edit / paste / undo / outside change work on the JSON and CSV fixtures, a 100k-row file stays
 responsive, Dark+ / Light+ / High Contrast screenshots look right, and the grid editor loads no React chunk.
 
-## Phase 7 — Graph view, framework-free (migration step 4)
+## Phase 7 — Remove the graph view
 
-`*.fg.json` force graph without React.
+User decision (2026-12-05): the `*.fg.json` force graph view was experimental and never documented. Persephone has a
+force-graph board for this (usable from vscode-persephone-boards), so Interactive Script drops it instead of porting it.
+
+- Remove the graph custom editor: its `package.json` contributions (custom editor, activation, languages or file
+  associations), the host view class and registration, the webview graph view, its hooks and models, and the graph-only
+  dependencies (e.g. the force-graph library).
+- Remove graph-only fixtures, demos and repro checks; keep shared code that the grid editor or the Script UI still use.
+- Remove graph mentions from `documentation/`, READMEs and the review reports' open items (mark them dropped, do not
+  delete the report history).
+- A user who opens an `*.fg.json` file afterwards gets VS Code's normal text editor; no migration is needed.
+- Done when: no graph code, dependency or contribution is left (`grep -ri "force.?graph|fg\.json|graph"` shows only
+  unrelated hits), the VSIX and bundle sizes drop, all `ci.yml` steps pass, and the grid editor and the three demos
+  still work in the test instance.
 
 ## Phase 8 — Script UI output view, framework-free (migration steps 5–6)
 
@@ -155,6 +176,10 @@ responsive, Dark+ / Light+ / High Contrast screenshots look right, and the grid 
 
 - `OutputModel`, a measured-row list, an entry factory and the entry views (logs, inline and dialog inputs, progress,
   text blocks, grid output, grid input, select record), each with its own error fallback.
+- Apply the grid editor's clipboard handling to the vanilla Script UI grids: VS Code webview clipboard events may target
+  the document selection or `body`, not av-grid's nonselectable cells. Re-check typing and paste in grid input (the
+  existing React grid had a CDP-input limitation) and keep av-grid lazy so it does not load with the initial Script UI
+  chunk.
 - Same structure as Persephone's LogView editor (`persephone/src/renderer/editors/log-view/`), so a later extraction
   into a shared package is mechanical.
 - Delete React, Emotion and the other React-only dependencies, `controls/AVGrid/`, `controls/RenderGrid/`,
@@ -214,10 +239,12 @@ in EPIC-006 (US-022). The content-side workarounds are pure helpers in
 
 | Ask | Evidence at 2.14.1 | Workaround here |
 |---|---|---|
-| A batch "data changed" callback (`onRowsChange(rows)` or `onEditBatch`) after a paste, a range delete or a structural change | `src/options.ts` has `onEdit` per committed cell and `onAddRows` / `onDeleteRows` per operation, nothing per user action | coalesce saves in a microtask (phase 6) |
+| A batch "data changed" callback (`onRowsChange(rows)` or `onEditBatch`) after a paste, a range delete or a structural change | `src/options.ts` has `onEdit` per committed cell and `onAddRows` / `onDeleteRows` per operation, nothing per user action | grid editor coalesces saves in a microtask (phase 6); Script UI grids still need their own handling |
 | A grid-level read-only selection (`selectionReadonly`) | `selectColumn`, `selected`, `onSelectionChange` only (`src/options.ts`) | after the answer, `selectColumn: false` or put the old keys back in `onSelectionChange` (phase 8) |
-| Clearing a number cell gives `undefined`, not `0` | `defaultValidate` uses `Number(val)` (`src/gridUtils.ts`) | column `validate` with `blankToUndefined` (US-022 helper, phase 6) |
-| Numeric-aware sort for numbers stored as text (`localeCompare(…, { numeric: true })`) | the string comparator uses plain `localeCompare` (`src/gridUtils.ts`); `Column.sortValue` exists | `sortValue` with `numericTextSortValue` on columns that `grid-data.ts` marks `numericText` (phase 6) |
+| Clearing a number cell gives `undefined`, not `0` | `defaultValidate` uses `Number(val)` (`src/gridUtils.ts`) | grid editor column `validate` uses `blankToUndefined` (phase 6) |
+| Numeric-aware sort for numbers stored as text (`localeCompare(…, { numeric: true })`) | the string comparator uses plain `localeCompare` (`src/gridUtils.ts`); `Column.sortValue` exists | grid editor `sortValue` uses `numericTextSortValue` on columns marked `numericText` (phase 6) |
+| Clipboard events in a VS Code webview reach the grid host when its cells are not selectable | workbench clipboard shortcuts call `document.execCommand`; Chromium dispatches the clipboard event at the selection owner or `body`, not av-grid's cells | grid editor handles Ctrl/Meta+C/X/V and Shift+Insert on its host using `getSelectionText`, `cut` and `paste` (phase 6); Script UI grids need the same handling in phase 8 |
+| A column with no data in sampled rows can be displayed without `Unknown column` validation | `C:/projects/av-grid/src/validate.ts:425-439` rejects an unknown key unless the column is computed | grid editor supplies a plain `formatValue` for columns with no row value (phase 6) |
 | `VirtualList.setSearch(text)` should call `onSearch` when the list was built with it (today only the list's own search box does, so a list filtered by its caller does not narrow) | `src/view/VirtualList.ts` `setSearch` → `applyFilter` only | the kit's ComboSelect filters its own items on `input` (US-024) |
 | `csvToRecords`: an option to report malformed quotes instead of accepting them | the parser accepts an unclosed quote and a quote inside an unquoted field (`src/core/csv.ts`) | a strict-quote check before parsing in `grid-data.ts` (US-022) |
 

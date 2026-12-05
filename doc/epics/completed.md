@@ -2,6 +2,48 @@
 
 Completed epics, newest first.
 
+## EPIC-007 — [Grid editor on av-grid, framework-free (roadmap phase 6)](EPIC-007.md)
+
+**Completed 2026-12-05.** Planned and implemented by Codex (plans on Terra, implementation on Luna); led, reviewed and
+verified by Claude, who also made the fixes found during verification. No version bumps, no release, nothing pushed.
+
+- [x] [US-025: Vanilla grid editor on av-grid](../tasks/US-025-vanilla-grid-editor/README.md)
+  - What it is: `webview-ui/src/views/grid-editor/` (model, view, its own CSS), dispatched by `main.ts`.
+  - Rows: identity in a `WeakMap`, so a user column `#intrnl-id` round-trips; one save per action (B12).
+  - Fixed: B9, B10, B17, B18, B19, B21 for the grid editor.
+  - The editor owns its clipboard keys (webview `execCommand` gap).
+  - `grid-columns.ts`, and the old grid loads av-grid on demand, so the Script UI does not load the grid.
+  - Host: the CRLF echo fixed.
+  - Tool: `08-grid-timing.mjs` for 100k timing.
+- [x] [US-026: Edit Columns on av-grid](../tasks/US-026-edit-columns/README.md)
+  - What it does: JSON-only popover with an inner av-grid: show/hide, key, caption, type, add/delete.
+  - Apply: validated before any change; one pass over the rows and one save.
+  - B11: one shared `parseGridNumber`.
+  - A type change keeps the property's position.
+  - Columns without data are marked computed (av-grid `Unknown column`).
+- [x] [US-027: Remove the React grid editor; docs](../tasks/US-027-remove-react-grid-editor/README.md)
+  - 10 files deleted.
+  - `01-display-and-parse.ts` and `03-state-perf.ts` ported.
+  - `documentation/grid.md` rewritten (Enter moves down, validation, filters, Edit Columns, the keyboard table).
+  - `agents-common.md` and the roadmap (Phase 6 done, av-grid asks, Phase 8 notes) updated.
+
+Results:
+- **Bundle.** Grid editor load 157.6 → 87.0 KB gzipped, with no React chunk. Script UI 161.4 → 157.1 KB; it fetches
+  av-grid on its first grid copy or paste.
+- **100k rows, same timings before and after.** CSV open 849 → 405 ms. JSON range delete 2151 → 1000 ms. Other actions
+  stayed at the same level or got faster. JSON edits stay about 1 s: that is the host replacing a 19 MB document; the
+  webview blocks for about 60 ms.
+
+Verified:
+- every `ci.yml` step locally and the headless repros (01, 02, 03, 04, 07);
+- the grid sync repros (0 / 1 / 0) and `window-grid-twice`;
+- the parity checklist in EPIC-007, walked in the isolated test instance (`epic7`) with real mouse and keyboard input on
+  copies of the fixtures, in Light+, Dark and High Contrast;
+- the JS, Python and PowerShell demos, plus select-record, grid-input and the output-grid copy.
+
+Not automatable: column drag reorder (native HTML5 drag). The graph view was not checked: it is removed in the next
+phase (user decision).
+
 ## EPIC-006 — [Webview foundation (roadmap phase 5)](EPIC-006.md)
 
 **Completed 2026-12-05.** Planned and implemented by Codex (plans on Terra, implementation on Luna); led, reviewed and

@@ -1,7 +1,6 @@
-import { csvToRecords } from "av-grid";
 import { toClipboard } from "../../../common/utils/utils";
 import { Column } from "../avGridTypes";
-import { columnDisplayValue, rowsToCsvText } from "../avGridUtils";
+import { columnDisplayValue } from "../avGridUtils";
 import { AVGridModel } from "./AVGridModel";
 
 export class CopyPasteModel<R> {
@@ -12,7 +11,8 @@ export class CopyPasteModel<R> {
         this.model.events.content.onKeyDown.subscribe(this.onContentAreaKeyDown);
     }
 
-    copySelection = () => {
+    // av-grid and rowsToCsvText are loaded on demand: see rowsToCsvText.ts.
+    copySelection = async () => {
         const { focus } = this.model.props;
         if (!focus) return;
 
@@ -23,6 +23,7 @@ export class CopyPasteModel<R> {
         if (selection.rows.length === 1 && selection.columns.length === 1) {
             text = columnDisplayValue(selection.columns[0], selection.rows[0]);
         } else {
+            const { rowsToCsvText } = await import("../rowsToCsvText");
             text =
                 rowsToCsvText(selection.rows, selection.columns, false, true) ??
                 '';
@@ -52,6 +53,7 @@ export class CopyPasteModel<R> {
         if (selection && selection.rows.length && selection.columns.length) {
             const text = await navigator.clipboard.readText();
             if (text) {
+                const { csvToRecords } = await import("av-grid");
                 let records = csvToRecords(text, false, "\t");
                 if (!records.length && text?.length) {
                     records = [[text]];

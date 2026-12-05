@@ -12,7 +12,7 @@ globals.window = {
 
 const { TGlobalState } = await import("../../webview-ui/src/common/classes/state");
 const { OutputViewModel } = await import("../../webview-ui/src/components/OutputView/OutputView");
-const { gridViewModel } = await import("../../webview-ui/src/components/GridView/GridViewModel");
+const { GridEditorModel } = await import("../../webview-ui/src/views/grid-editor/GridEditorModel");
 
 let failures = 0;
 const check = (label: string, condition: boolean) => {
@@ -77,50 +77,78 @@ for (const count of [2000, 5000, 10000]) {
 }
 check("10,000 message model path is under 1000 ms", tenThousandMessageElapsed < 1000);
 
-// Initialize 50,000 current mutable rows outside the timed edit loop.
+// Initialize 50,000 JSON rows outside the timed edit loop, then attach the DOM-free grid model.
 const rowCount = 50000;
 const rows = Array.from({ length: rowCount }, (_, index) => ({
-    "#intrnl-id": String(index),
     a: index,
     b: `x${index}`,
+    ...Object.fromEntries(Array.from({ length: 20 }, (_, column) => [`c${column}`, -1])),
 }));
-gridViewModel.state.set({
-    ...gridViewModel.state.get(),
-    rows,
-    error: "",
+const gridPosts: unknown[] = [];
+const gridModel = new GridEditorModel((message) => gridPosts.push(message), () => {}, {
+    initialDocument: { content: JSON.stringify(rows), isCsv: false },
+    appInput: { viewType: "json", gridInput: {} },
 });
-// Rows injected straight into state bypass the parse pipeline, which is what advances the row-id counter.
-gridViewModel.maxRowId = rowCount;
-let gridNotifications = 0;
-const unsubscribe = gridViewModel.state.subscribe(() => gridNotifications++);
-const originalRows = gridViewModel.state.get().rows;
+const gridState = { rows: gridModel.snapshot.rows, columns: gridModel.snapshot.columns };
+gridModel.attachGrid({
+    getRows: () => gridState.rows,
+    getColumns: () => gridState.columns as any,
+    setRows: (nextRows) => { gridState.rows = nextRows as any[]; },
+    setColumns: (columns) => { gridState.columns = columns as any[]; },
+    clearFilters: () => {},
+    setSort: () => {},
+    clearFocus: () => {},
+    setOptions: () => {},
+});
+const originalRows = gridState.rows;
 const targetStart = rowCount - 10;
+const startSerializations = gridModel.serializeCount;
 const gridElapsed = timeIt(`grid model: 10x20 edits near end of ${rowCount} rows`, () => {
     for (let row = targetStart; row < rowCount; row++) {
         for (let column = 0; column < 20; column++) {
-            gridViewModel.editRow(`c${column}`, String(row), column);
+            gridState.rows[row][`c${column}`] = column;
         }
     }
+    gridModel.markDirty();
 });
-const editedRows = gridViewModel.state.get().rows;
-check("grid edits publish a new rows array and notify each edit", editedRows !== originalRows && gridNotifications === 200);
+await Promise.resolve();
+await Promise.resolve();
+const editedRows = gridState.rows;
+check("grid edit loop keeps row objects and coalesces one save", editedRows === originalRows && gridPosts.length === 1 && gridModel.serializeCount - startSerializations === 1);
 check("all 200 grid values are edited", Array.from({ length: 10 }, (_, offset) => targetStart + offset).every((row) =>
     Array.from({ length: 20 }, (_, column) => editedRows[row][`c${column}`] === column).every(Boolean)));
-check("neighboring rows remain unchanged", editedRows[rowCount - 11].a === rowCount - 11 && editedRows[rowCount - 11].c0 === undefined);
+check("neighboring rows remain unchanged", editedRows[rowCount - 11].a === rowCount - 11 && editedRows[rowCount - 11].c0 === -1);
 
-// Verify the lazy row index follows structural changes and replacement row arrays.
-const addedRows = gridViewModel.onAddRows(1);
-const addedRowKey = addedRows[0]?.["#intrnl-id"];
-if (addedRowKey !== undefined) gridViewModel.editRow("afterAdd", addedRowKey, "ok");
-check("edit after add resolves the added row", addedRowKey !== undefined && gridViewModel.state.get().rows.find((row) => row["#intrnl-id"] === addedRowKey)?.afterAdd === "ok");
-gridViewModel.onDeleteRows([String(targetStart)]);
-gridViewModel.editRow("afterDelete", String(targetStart + 1), "ok");
-check("edit after delete uses current row keys", !gridViewModel.state.get().rows.some((row) => row["#intrnl-id"] === String(targetStart)) && gridViewModel.state.get().rows.find((row) => row["#intrnl-id"] === String(targetStart + 1))?.afterDelete === "ok");
-const reloadedRows = [{ "#intrnl-id": "reload-0", value: 1 }, { "#intrnl-id": "reload-1", value: 2 }];
-gridViewModel.state.set({ ...gridViewModel.state.get(), rows: reloadedRows });
-gridViewModel.editRow("value", "reload-1", 99);
-check("edit after row reload rebuilds index", gridViewModel.state.get().rows[1].value === 99);
-unsubscribe();
+// Verify row keys stay attached to objects across structural changes and reset after reparse.
+const existingKeys = new Set(gridState.rows.map((row) => gridModel.getRowKey(row)));
+const addedRow = gridModel.newRow();
+const addedRowKey = gridModel.getRowKey(addedRow);
+check("row key is unique and stable for an added row object", !existingKeys.has(addedRowKey) && addedRowKey === gridModel.getRowKey(addedRow));
+gridModel.markDirty(); // The grid's add callback fires before the row is inserted.
+gridState.rows = [...gridState.rows, addedRow];
+addedRow.afterAdd = "ok";
+await Promise.resolve();
+await Promise.resolve();
+check("edit after add targets the inserted row", gridState.rows.at(-1) === addedRow && gridState.rows.at(-1)?.afterAdd === "ok");
+const beforeDeleteKeys = gridState.rows.map((row) => gridModel.getRowKey(row));
+gridModel.markDirty(); // The grid's delete callback also fires before the row is removed.
+gridState.rows = gridState.rows.filter((row) => row !== originalRows[targetStart]);
+const survivingRow = originalRows[targetStart + 1];
+survivingRow.afterDelete = "ok";
+await Promise.resolve();
+await Promise.resolve();
+check("delete leaves surviving row keys attached to their intended rows", !gridState.rows.includes(originalRows[targetStart]) && gridModel.getRowKey(survivingRow) === beforeDeleteKeys[targetStart + 1] && survivingRow.afterDelete === "ok");
+const previousKeys = new Set(gridState.rows.map((row) => gridModel.getRowKey(row)));
+gridModel.receiveContent('[{"value":1},{"value":2}]');
+const reloadedRows = gridState.rows;
+const reloadedKeys = reloadedRows.map((row) => gridModel.getRowKey(row));
+check("reparse assigns fresh row identities", reloadedKeys.every((key) => !previousKeys.has(key)) && new Set(reloadedKeys).size === reloadedKeys.length);
+reloadedRows[1].value = 99;
+gridModel.markDirty();
+await Promise.resolve();
+await Promise.resolve();
+check("edit after reparse targets the intended current row", gridState.rows[1].value === 99 && gridModel.content.includes('"value": 99'));
+gridModel.dispose();
 
 check("10x20 grid edit target is under 1000 ms", gridElapsed < 1000);
 if (failures) {

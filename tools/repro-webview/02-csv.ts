@@ -1,7 +1,7 @@
 // CSV round-trip repro using the framework-free content pipeline.
 import { strict as assert } from "node:assert";
 import { parse, serialize, idColumnKey } from "../../webview-ui/src/grid-data";
-import { rowsToCsvText } from "../../webview-ui/src/controls/AVGrid/avGridUtils";
+import { rowsToCsvText } from "../../webview-ui/src/controls/AVGrid/rowsToCsvText";
 
 const options = { withColumns: true, delimiter: "," };
 const ragged = parse("name,age,city\nAnn,30,Kyiv\nBob,25\n", "csv", options);

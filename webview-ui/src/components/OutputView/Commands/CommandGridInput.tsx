@@ -6,7 +6,7 @@ import { TModel, useModel } from "../../../common/classes/model";
 import { useComponentState } from "../OutputViewContext";
 import { SetStateAction, useCallback, useEffect } from "react";
 import { getRowKey, removeIdColumn, useGridDataWithColumns } from "../../useGridData";
-import { assignRowIds } from "../../../grid-data";
+import { assignRowIds } from "../../../grid-columns";
 import AVGrid from "../../../controls/AVGrid/AVGrid";
 import { OutputDialogHeader } from "../OutputDialog/OutputDialogHeader";
 import { CellFocus } from "../../../controls/AVGrid/avGridTypes";

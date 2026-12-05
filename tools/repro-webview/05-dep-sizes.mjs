@@ -5,7 +5,7 @@ import path from "node:path";
 const nm = path.resolve("../../webview-ui/node_modules");
 const entries = {
   "react + react-dom/client": `import "react"; import { createRoot } from "react-dom/client"; console.log(createRoot);`,
-  "react-dom/server (formatedRecords.tsx)": `import { renderToString } from "react-dom/server"; console.log(renderToString);`,
+  "react-dom/server (old React grid formatted-copy)": `import { renderToString } from "react-dom/server"; console.log(renderToString);`,
   "@emotion/react + styled": `import { css, Global } from "@emotion/react"; import styled from "@emotion/styled"; console.log(css, Global, styled);`,
   "zustand + immer + use-sync-external-store": `import { create } from "zustand"; import { useStoreWithEqualityFn } from "zustand/traditional"; import { produce } from "immer"; console.log(create, useStoreWithEqualityFn, produce);`,
   "react-dnd + html5 backend": `import { DndProvider, useDrag } from "react-dnd"; import { HTML5Backend } from "react-dnd-html5-backend"; console.log(DndProvider, useDrag, HTML5Backend);`,

@@ -22,8 +22,8 @@ async function loadReactView(loadView: () => Promise<ReactViewModule>): Promise<
 }
 
 const dispatch: Record<WebViewType, ViewLoader> = {
-    grid: () => loadReactView(() => import("./components/GridView/GridView")),
-    json: () => loadReactView(() => import("./components/GridView/GridView")),
+    grid: () => import("./views/grid-editor/GridEditorView").then((module) => module.mountGridEditor),
+    json: () => import("./views/grid-editor/GridEditorView").then((module) => module.mountGridEditor),
     graph: () => loadReactView(() => import("./components/GraphView/GraphView")),
     output: () => loadReactView(() => import("./components/OutputView/OutputView")),
 };

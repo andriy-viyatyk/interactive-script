@@ -26,7 +26,7 @@ export function receiveInitialDocument(): Promise<InitialDocument> {
                         viewKind = "graph";
                     }
                 } catch {
-                    // GridView's parser displays malformed JSON in its error area.
+                    // The grid editor displays malformed JSON in its error area.
                 }
             }
             resolve({ content, graphData, isCsv, viewKind });

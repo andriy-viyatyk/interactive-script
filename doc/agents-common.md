@@ -37,13 +37,14 @@ src/                 extension host: code-runner/ (processLaunch.ts: how each la
 shared/              protocol: command types used by the host, the webview and the JS library
 shared_internal/     host ↔ webview messages for the grid editor
 webview-ui/          the webview, builds into ../media. src/main.ts is the framework-free entry: it reads appInput,
-                     receives the grid document and dispatches per view type (one table entry each); the grid,
-                     graph and Script UI views are still React, loaded with src/react-root.tsx until phases 6-8
-                     convert them. src/ui/ is the vanilla kit (View, h, icons, controls on av-grid; a dev-only
-                     gallery at `npm start` + ?gallery=1&theme=dark|light|high-contrast). src/theme.css maps VS Code
-                     theme variables to av-grid's --p-* tokens (the only place with fallback color values).
-                     src/grid-data.ts is the one grid content pipeline and column inference (parse/serialize,
-                     CSV via av-grid, ids, av-grid workaround helpers)
+                     receives the grid document and dispatches per view type (one table entry each). Grid/JSON uses
+                     the framework-free src/views/grid-editor/; the graph view (React) is removed in phase 7, and Script UI
+                     with its three grids stays React through phase 8, loaded via src/react-root.tsx. src/ui/ is the
+                     vanilla kit (View, h, icons, controls on av-grid; a dev-only gallery at `npm start` +
+                     ?gallery=1&theme=dark|light|high-contrast). src/theme.css maps VS Code theme variables to
+                     av-grid's --p-* tokens (the only place with fallback color values). src/grid-data.ts is the
+                     parse/serialize pipeline (CSV via av-grid, packed JSON validation), and re-exports helpers from
+                     src/grid-columns.ts. That av-grid-free module holds column inference and Script UI row helpers.
 interactive-script-js/, interactive-script-py/, powershell_demo/   client libraries
 demo/, python_demo/, powershell_demo/   demo scripts, one per command
 documentation/       user documentation
@@ -64,6 +65,7 @@ cd webview-ui && npm run build     # webview → media/ (tsc -b + vite build)
 cd webview-ui && npm run lint      # eslint for the webview
 node tools/repro-webview/06-bundle-sizes.mjs   # per-view load size of the built webview (after the build)
 node tools/repro-webview/run.mjs 07-grid-data.ts   # headless grid-data round trip over the fixtures (also 02, 04)
+DEV_INSTANCE=... node tools/repro-webview/08-grid-timing.mjs <absolute copy of a big *.grid.json|csv>  # 100k timing in the test instance
 npm run build                      # package the VSIX (@vscode/vsce, without dependency discovery)
 npx vsce ls --no-dependencies     # inspect the files selected for the VSIX
 ```

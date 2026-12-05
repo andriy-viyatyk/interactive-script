@@ -1,6 +1,5 @@
 import { isNullOrUndefined } from "../../common/utils/utils";
 import { Column, TDisplayFormat, TFilter, TOptionsFilter } from "./avGridTypes";
-import { recordsToCsv } from "av-grid";
 import { memorize } from "../../common/utils/memorize";
 
 export const defaultCompare = memorize(
@@ -173,30 +172,6 @@ export function columnDisplayValue(column: Column<any>, row: any) {
         : row[column.key];
 }
 
-export function rowsToCsvText(
-    rows?: any[],
-    columns?: Column<any>[],
-    withHeaders?: boolean,
-    tabDelimeter?: boolean | string
-): string | undefined {
-    if (!columns?.length || !rows) return undefined;
-
-    const processRow = (row: any) =>
-        columns.reduce<{ [key: string]: any }>((acc, c) => {
-            acc[String(c.key)] = columnDisplayValue(c, row);
-            return acc;
-        }, {});
-
-    const records = [...rows.map((row) => processRow(row))];
-    const columnKeys = columns.map((c) => String(c.key));
-
-    const delimiter = tabDelimeter === true ? "\t" : tabDelimeter || ",";
-
-    return recordsToCsv(records, columnKeys, {
-        header: withHeaders,
-        delimiter: delimiter,
-    });
-}
 
 export function defaultValidate(col: Column<any>, _: any, val: any) {
     switch (col.dataType) {

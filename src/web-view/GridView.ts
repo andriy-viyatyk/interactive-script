@@ -83,7 +83,9 @@ export class GridView extends BaseView implements vscode.CustomTextEditorProvide
 
     private documentChanged(document: vscode.TextDocument) {
         const content = document.getText();
-        if (content === this.lastWebviewText) return;
+        // The webview writes LF text; a CRLF document stores it with CRLF line ends. That is the grid's own edit,
+        // not an outside change, and echoing it would make the grid re-parse and drop its focus after every edit.
+        if (content === this.lastWebviewText || sameIgnoringLineEnds(content, this.lastWebviewText)) return;
         this.lastWebviewText = content;
         this.messageToOutput(gridEditorChangedCommand({ content }));
     }
@@ -151,4 +153,9 @@ export class GridView extends BaseView implements vscode.CustomTextEditorProvide
         await vscode.workspace.fs.writeFile(uri, writeData);
         vscode.window.showInformationMessage(`File saved as ${uri.fsPath}`);
     }
+}
+
+function sameIgnoringLineEnds(left: string, right: string | undefined): boolean {
+    if (right === undefined || !left.includes("\r") && !right.includes("\r")) return false;
+    return left.replace(/\r\n/g, "\n") === right.replace(/\r\n/g, "\n");
 }

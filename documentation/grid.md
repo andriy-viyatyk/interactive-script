@@ -1,82 +1,92 @@
 # Grid Editor
 
-The integrated "**Grid Editor**" is a custom VS Code editor that provides a user-friendly, spreadsheet-like interface for viewing and editing structured data files. It's designed to make it easy to work with tabular data stored in JSON or CSV formats.
+The Grid Editor is a spreadsheet-like VS Code editor for tabular JSON and CSV files. It opens `.grid.json` and
+`.grid.csv` automatically; for other JSON or CSV files, use the grid editor button in the editor title bar.
 
-## How to Use
+## Opening files
 
-The Grid Editor is automatically registered for files with the extensions `.grid.json` and `.grid.csv`. You can also open any JSON or CSV file by clicking a button in the top right corner of VS Code (visible when a JSON or CSV file is active) 
+JSON must contain an array of objects. Other JSON shapes show **Not tabular JSON** and are read-only. If the JSON text
+does not parse, the editor shows the parse error, keeps the last valid rows visible and blocks grid writes until the
+text is valid again. An empty `.grid.json` opens as an empty grid.
 
-The file type determines the grid format: `.csv` files open as CSV and `.json` files open as JSON. CSV options such
-as the delimiter and **First row is header** re-parse the current document text, preserving edits already made in the
-file. The grid includes all columns when CSV rows have different lengths, and columns added by an edit outside the
-grid appear in the grid. When headers are enabled, duplicate names receive suffixes such as `x`, `x_2`; those names
-are used when the CSV is saved.
+An empty `.grid.csv` opens in CSV mode but cannot be edited until it has content. The **CSV options** popover controls
+the delimiter and **First row is header** setting. Changing either re-parses the current document without writing it.
+Ragged CSV rows are supported: the grid includes columns up to the longest row. Duplicate header names get suffixes
+such as `x_2`, and those names are used when saving.
 
-An empty `.grid.csv` opens in CSV mode, but cannot be edited until it has content. An empty `.grid.json` opens as an
-empty grid. JSON must be an array of objects;
-other JSON shapes show **Not tabular JSON** and are read-only. If the JSON text does not parse, the grid shows the
-parse error, keeps the last valid rows visible, and does not write grid changes until the text is valid again. Numeric
-`0` is displayed and can be found with search.
+## Editing and columns
 
-### Key Features
+JSON columns are inferred from their values. Number and boolean input is validated. Invalid number input is rejected and
+keeps the cell's previous value. Clearing a JSON number or boolean cell removes that property; Delete clears the
+selected editable cells. A blank number entered through the editor is treated as an absent value.
 
-* **Intelligent Data Handling:** When you open a JSON file, the editor analyzes the objects in the JSON array to automatically detect the data types of each property (string, number, or boolean). It then creates a column for each property with the corresponding data type.
+Objects and arrays display as JSON text. A column containing structured values is read-only. Numeric `0` is displayed
+and included in search. Click a column header to sort it: ascending, descending, then unsorted. Numbers stored as text
+(typical in CSV files) sort as numbers. Search highlights matches, and Ctrl+F focuses the search field. The row count follows the
+currently visible rows. Use the header funnel or Alt+Down to filter a column; active filters appear as removable chips
+in the filter bar. Click and drag a header to reorder columns, or drag its edge to resize it.
 
-* **Data Validation:** The editor enforces data types. When you edit a cell or paste data, it will validate the input. For number and boolean columns, it will only accept valid values. Invalid inputs will result in the property being removed from the object (for JSON) or the cell value being cleared.
+The grid follows changes made in another editor or another grid editor for the same document. After an outside change,
+it re-parses the text and keeps the view state for columns whose keys remain.
 
-* **Live Updates:** Since the Grid Editor is built on top of VS Code's native `TextFile` functionality, it stays synchronized with the underlying file. Any changes made to the file in a separate text editor or via another extension will be automatically reflected in the grid.
+For JSON files, **Edit Columns** lets you show or hide columns, rename a key, change its caption or type, and add or
+delete columns. Apply saves the changes together; Cancel discards them. A type change on a structured column is not
+allowed. Changing a column to number converts values such as `3.14` and `1e3` to numbers; blank or invalid values such
+as `12abc` are removed from the JSON rows. Captions, hidden state, column order and width are editor-session view
+state; they are not stored in the JSON.
+On an outside document change or undo, surviving keys keep their caption, visibility, order and width. Types are
+inferred again from the new values. New keys get inferred defaults, and removed keys lose their view state. Reopening
+the file resets this view state.
 
-* **Built-in Undo/Redo:** The editor inherits VS Code's default undo (`Ctrl + Z`) and redo (`Ctrl + Shift + Z` or `Ctrl + Y`) functionality, allowing you to easily revert changes.
+Each user action is saved as one document change. VS Code's document undo and redo apply to grid edits; Ctrl+Z and
+Ctrl+Y outside a text input undo or redo the document, and the grid follows the resulting content. Sorting, filtering,
+selection and other view state are not part of document undo.
 
-* **Editing Boolean Columns:** Cells in boolean columns do not enter a separate edit mode. Their value is represented by a visual state: a check icon for `true` and a blank space for `false` or `null`/`undefined`. When you hover over a boolean cell, a checkbox appears, allowing you to instantly change the value with a single click without entering edit mode. The checkbox is centered in the cell, so you can still click near it to select the cell itself.
-In addition, the following keyboard shortcuts are available when one or more boolean cells are selected:
-    - `Space`: Applies a `NOT` operation to each selected cell. `true` values become `false`, and `false` values become `true`.
-    - `Enter`: Applies a `NOT` operation only to the focused cell within the selection. The resulting value (e.g., if the focused cell was `true`, the new value is `false`) is then copied to all other selected cells.
+## Copy, paste and save
 
-### Keyboard Shortcuts
+The grid context menu provides Copy, Copy with headers, Copy as JSON, Copy as HTML, Paste, and row Insert/Add/Delete
+actions. The toolbar's **Copy as…** menu offers JSON, CSV and formatted output. Copy uses the visible rows. Text
+inputs such as Search keep VS Code's native Cut / Copy / Paste menu; the grid has its own menu.
 
-The Grid Editor supports a comprehensive set of keyboard shortcuts for efficient navigation, editing, and data manipulation, similar to those found in popular spreadsheet applications.
+Ctrl+C copies a selected cell or range as tab-separated values; Ctrl+Shift+C includes a header row. Ctrl+X copies and
+clears editable cells. Ctrl+V pastes tab-separated clipboard data into the grid and can add rows when the pasted data
+extends beyond the current rows.
 
-| Hotkey Combination | Action |
+The toolbar's **Save as…** menu exports JSON or CSV. CSV export includes the header when the current CSV option has
+headers enabled; exporting JSON as CSV includes a header.
+
+## Keyboard shortcuts
+
+The grid editor's keyboard shortcuts:
+
+| Key | Action |
 | :--- | :--- |
-| `F2`, `Enter`, `<text typing>` | Enter cell edit mode |
-| `Esc` | Exit cell edit mode |
-| `Enter` | Confirms edit and exits edit mode |
-| `Arrow Keys` | Move cell focus by one cell (Up, Down, Left, Right). Hold `Shift` to extend the selection. |
-| `Ctrl + Left/Right` | Jump to the first or last cell in the current row. Hold `Shift` to extend the selection. |
-| `Ctrl + Up/Down` | Jump up or down by one page (visible rows). Hold `Shift` to extend the selection. |
-| `Page Up`, `Page Down` | Move cell focus by a page (visible rows) up or down. Hold `Shift` to extend the selection. |
-| `Home`, `End` | Move focus to the first or last row. Hold `Shift` to extend the selection. |
-| `Ctrl + Home` | Move focus to the first cell of the entire grid. Hold `Shift` to extend the selection. |
-| `Ctrl + End` | Move focus to the last cell of the entire grid. Hold `Shift` to extend the selection. |
-| `Tab` | Move focus to the next cell; wraps to the next row |
-| `Shift + Tab` | Move focus to the previous cell; wraps to the previous row |
-| `Shift + Mouse Click` | Select a range of cells from the focused cell to the clicked cell |
-| `Delete` | Clear the data in all selected cells |
-| `Ctrl + Insert` | Insert a new row at the current focused position, insert multiple rows if multiple rows are selected |
-| `Ctrl + Delete` | Delete all selected rows |
-| `Ctrl + C` | Copy the contents of selected cells to the clipboard |
-| `Ctrl + V` | Paste clipboard content into the focused cell(s) |
-| `Ctrl + A` | Select all cells in the grid |
+| `←` / `→` / `↑` / `↓` | Move one cell. Hold `Shift` to extend the selection. |
+| `Ctrl+←` / `Ctrl+→` | Move to the first / last column. Hold `Shift` to extend the selection. |
+| `Ctrl+↑` / `Ctrl+↓`, `PageUp` / `PageDown` | Move by one viewport. Hold `Shift` to extend the selection. |
+| `Home` / `End` | Move to the first / last row. Hold `Shift` to extend the selection. |
+| `Ctrl+Home` / `Ctrl+End` | Move to the first / last cell. Hold `Shift` to extend the selection. |
+| `Tab` / `Shift+Tab` | Move to the next / previous cell, wrapping across rows. Tab off the last cell adds a row. |
+| `Ctrl+A` | Select all cells. |
+| `Alt+↓` | Open the focused column's filter popover. |
+| Menu key (`≣`) | Open the grid context menu at the focused cell. |
+| `Enter` / `F2` | Open the cell editor. For a boolean cell, Enter toggles its value. |
+| Printable key | Open the editor with that character. |
+| `Space` | Toggle a boolean cell. |
+| `Escape` | Cancel the active cell edit. |
+| `Enter` / `Tab` / `↑` / `↓` in a text editor | Commit and move; Enter moves down. |
+| `Delete` | Clear editable cells in the selection. |
+| `Ctrl+Insert` | Insert blank rows above the selection. |
+| `Ctrl+Delete` | Delete selected rows. |
+| `Ctrl+C` | Copy the selection as tab-separated values. |
+| `Ctrl+Shift+C` | Copy with a header row. |
+| `Ctrl+X` | Copy, then clear editable cells. |
+| `Ctrl+V` | Paste clipboard data into the grid. |
 
-## Copy and Paste Functionality
+When the focus is on the last row, Down adds a row. A newly added empty row is removed if focus leaves it without a
+value. Clicking an already focused cell places the text caret at the clicked position.
 
-The Grid Editor's copy and paste functionality is designed for seamless data transfer, both within the editor and to external applications like spreadsheets.
+## Undo and redo
 
-### Copy (`Ctrl + C`)
-
-The data copied to the clipboard depends on your selection:
-* **Single Cell Selection:** The raw value of the selected cell is copied to the clipboard.
-* **Range Selection:** The entire selected range is copied in a CSV format, with a tab delimiter. This format is highly compatible with applications like Microsoft Excel, allowing you to easily paste data directly into a spreadsheet.
-
-### Paste (`Ctrl + V`)
-
-When you paste, the editor parses the clipboard content using a CSV parser with a tab delimiter, effectively creating a table of data to be pasted with n rows and m columns. The paste behavior then adjusts based on your grid selection:
-* **Single Cell is Selected:** The paste range is automatically adjusted to match the size of the data being pasted. Columns are extended as needed up to the last available column in the grid. If the pasted data has more columns than the grid, the extra columns are ignored. Rows are fully extended to accommodate the pasted data, and new rows are automatically inserted at the bottom if necessary.
-* **A Range of Cells is Selected:** The pasted data will be applied to the selected range. If the pasted data is larger than the selection, any extra rows or columns from the pasted data are ignored. If the pasted data is smaller than the selection, the data will be filled into the selected range like tiles, from left to right and top to bottom. This tiling behavior allows you to quickly fill a large selection with a single value or a repeating pattern of values. For example, if you copy a single value and then select a range of cells and paste, that single value will be copied into every cell in the selected range.
-
-## A Note on Undo/Redo
-
-The Grid Editor inherits VS Code's native undo/redo functionality, which operates directly on the underlying JSON or CSV file. This means only data changes are tracked and can be undone or redone.
-
-Please keep in mind that the editor itself does not have a separate undo history for its UI state. Therefore, actions like applying a filter, changing sorting, or adjusting your cell selection will not be undone or redone when you press Ctrl + Z or Ctrl + Y. While we may explore adding this functionality in future releases, you should be aware of this limitation when working with the editor.
+The editor uses VS Code's document undo history. Only data changes are undone or redone; filters, sorting, column view
+state and selection are not. Undoing a document change re-parses the grid from the restored text.

@@ -3,7 +3,7 @@ import type { GridData } from "./types";
 import type { Column } from "../controls/AVGrid/avGridTypes";
 import type { GridColumn } from "../../../shared/commands/output-grid";
 import SelectColumn from "../controls/AVGrid/SelectColumn";
-import { getScriptGridData, getRowKey, idColumnKey, removeIdColumn } from "../grid-data";
+import { getScriptGridData, getRowKey, idColumnKey, removeIdColumn } from "../grid-columns";
 
 export { getRowKey, idColumnKey, removeIdColumn };
 
