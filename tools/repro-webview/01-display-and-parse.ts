@@ -1,15 +1,24 @@
 // Pure-logic checks against the real sources.
-import { formatDispayValue, defaultValidate, defaultCompare } from "../../webview-ui/src/controls/AVGrid/avGridUtils";
+import { formatDispayValue, defaultValidate, defaultCompare, filterRows } from "../../webview-ui/src/controls/AVGrid/avGridUtils";
 import { parseNumber } from "../../webview-ui/src/common/utils/parseUtils";
 
 const show = (label: string, v: unknown) => console.log(label.padEnd(58), JSON.stringify(v));
 
-console.log("== B1: DataCell renders formatDispayValue(value, column.displayFormat) ==");
+console.log("== B7: DataCell renders formatDispayValue(value, column.displayFormat) ==");
 show("formatDispayValue(0)            (number cell = 0)", formatDispayValue(0));
 show("formatDispayValue(42)", formatDispayValue(42));
 show("formatDispayValue(false)", formatDispayValue(false));
 show("formatDispayValue({a:1})        (nested object)", formatDispayValue({ a: 1 }));
 show("formatDispayValue([1,2])        (array)", formatDispayValue([1, 2]));
+const searchRows = [
+    { label: "zero", value: 0 },
+    { label: "five", value: 5 },
+    { label: "false", value: false },
+    { label: "null", value: null },
+    { label: "empty", value: "" },
+];
+const searchColumns = [{ key: "value", name: "value" }] as any;
+show('filterRows search "0" matching labels', filterRows(searchRows, searchColumns, "0").map((row) => row.label));
 
 console.log("\n== B: number column edit commit (defaultValidate) ==");
 const numCol = { key: "n", name: "n", dataType: "number" } as any;

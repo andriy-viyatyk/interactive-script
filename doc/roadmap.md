@@ -21,6 +21,13 @@ its repro and, for UI behavior, in the isolated VS Code test instance (`tools/de
 3. Replace the React webview and its early React grid with framework-free TypeScript on av-grid (phases 5–8):
    about 9k fewer lines, 15 fewer runtime dependencies, a grid editor that loads about 95 KB gzipped instead of 240 KB
    and edits 100k rows.
+4. Let AI agents and vscode-persephone-boards boards drive the Script UI panel (phase 9, run after phase 4).
+
+**Order:** 1 → 2 → 3 → 4 → 9 → 5 → 6 → 7 → 8.
+
+**Releases:** none in between. All phases land on the `refactoring` branch, and the user publishes one release (extension,
+npm and PyPI libraries) after the last phase. Phase 1's name "patch release" describes its scope only; no phase bumps
+versions, tags or publishes.
 
 ## Phase 1 — Patch release (extension 1.0.10, libraries 1.0.8)
 
@@ -134,6 +141,37 @@ work in every dialog.
 If phase 8 slips, the three output-panel grids can move to `av-grid/react` inside the React view so that
 `controls/AVGrid/` can be deleted early (migration step 5a).
 
+## Phase 9 — Agent and board access (runs after phase 4)
+
+Let an AI agent, or a board in [vscode-persephone-boards](https://github.com/andriy-viyatyk/vscode-persephone-boards),
+drive the Script UI panel. Depends on phases 2–3 (host lifecycle, one protocol definition); independent of the webview
+phases, so it runs right after phase 4. Phase 8 must keep it working: the protocol is the contract, not the React code.
+
+- **`interactiveScript.call` command** with an [ai-vision](https://github.com/andriy-viyatyk/ai-vision) tree behind it:
+  the same single `call(path, args)` shape and `$help` as Persephone's `persephone` and vscode-persephone-boards'
+  `persephone-vscode` MCP servers. First nodes:
+  - `panel`: show / focus, `push(entries)` in the scripts' command format (`log.*`, `output.*`, `input.*`; a dialog
+    resolves with the user's answer), `clear()`, `read()` (entries as text or JSON), state (running script, open
+    dialog);
+  - `scripts`: `run(file, { separate })`, `stop()`, the running scripts;
+  - `grid`: open a JSON / CSV file in the grid editor, show data in a grid window;
+  - a short agent guide.
+- **Other useful commands** found while building it (for example push and clear without a tree) are added only when an
+  agent or board flow needs them.
+- **From vscode-persephone-boards:** reachable at once through its `commands` node
+  (`commands.execute("interactiveScript.call", …)`). A dedicated mount (the Script UI tree as a node of the
+  `persephone-vscode` tree) is a change in that repository: record it there, do not make it from here.
+- **Boards:** a board can use the Script UI panel as its log and dialog surface through the same command, if the board
+  bridge lets boards run that command; check vscode-persephone-boards' board permissions and record what it needs.
+- **Safety:** `scripts.run` executes code, so it accepts only files inside the workspace and refuses in Restricted Mode;
+  dialogs still need the user's click. Any extension can run a VS Code command, so decide whether a setting turns
+  agent access off (open decision 5).
+- **Test setup:** the test instance loads both extensions (`--extensionDevelopmentPath` twice) and drives the panel
+  through the `persephone-vscode` MCP or `tools/dev-instance` `eval`.
+
+**Done when:** in the test instance, an agent pushes log lines, asks a confirm and gets the answer, opens a grid, and
+runs and stops a demo script, all through `interactiveScript.call`.
+
 ## av-grid asks (in the av-grid repository)
 
 Found while mapping the old grid; none is a blocker (workarounds in the migration plan, §2.4):
@@ -157,3 +195,4 @@ Found while mapping the old grid; none is a blocker (workarounds in the migratio
 3. **Python `dateutil`:** drop it (recommended; the standard library is enough from 3.9 with a `Z` fix for
    `fromisoformat` before 3.11) or declare it.
 4. **Minimum VS Code:** `^1.74` (recommended) or keep `^1.70` with explicit activation events.
+5. **Agent access switch (phase 9):** always on, or a setting (default on) that turns `interactiveScript.call` off.

@@ -1,0 +1,25 @@
+name: Build extension
+on:
+  push:
+    tags: ['ext-v*']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm install
+        working-directory: webview-ui
+      - run: npm run build
+        working-directory: webview-ui
+      - run: npm run compile
+      - run: npx vsce package --out interactive-script.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: interactive-script-vsix
+          path: interactive-script.vsix
+          if-no-files-found: error

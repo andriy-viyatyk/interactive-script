@@ -6,8 +6,8 @@ authors = [
     { name="Andriy Viyatyk" }
 ]
 readme = "README.md"
-license = { file="ISC" }
-requires-python = ">=3.7"
+license = { file="LICENSE" }
+requires-python = ">=3.9"
 dependencies = []
 
 [build-system]

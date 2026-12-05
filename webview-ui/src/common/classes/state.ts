@@ -1,7 +1,7 @@
 import React, { SetStateAction, useRef } from 'react';
 import { create } from 'zustand';
 import { useStoreWithEqualityFn } from "zustand/traditional";
-import { produce } from 'immer';
+import { Immer } from 'immer';
 
 import { resolveState } from '../utils/utils';
 
@@ -44,11 +44,13 @@ function compareSelection(a: any, b: any): boolean {
 
 export class TOneState<T> implements IState<T> {
     private readonly store;
+    private readonly immer: Immer;
     private listeners: (() => void)[] = [];
     defaultState;
 
-    constructor(defaultState: T) {
+    constructor(defaultState: T, autoFreeze = true) {
         this.defaultState = defaultState;
+        this.immer = new Immer({ autoFreeze });
         this.store = create<T>(() => defaultState);
     }
 
@@ -72,7 +74,7 @@ export class TOneState<T> implements IState<T> {
 
     update = (updateDraft: (state: T) => void) => {
         this.set(
-            produce(this.store.getState(), (draft) => {
+            this.immer.produce(this.store.getState(), (draft) => {
                 updateDraft(draft as T);
             }),
         );

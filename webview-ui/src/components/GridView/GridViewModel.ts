@@ -1,26 +1,12 @@
 import { SetStateAction } from "react";
 import { TModel } from "../../common/classes/model";
-import {
-    CellFocus,
-    Column,
-    TFilter,
-} from "../../controls/AVGrid/avGridTypes";
+import { CellFocus, Column, TFilter } from "../../controls/AVGrid/avGridTypes";
 import { resolveState } from "../../common/utils/utils";
 import { TGlobalState } from "../../common/classes/state";
 import { TOnGetFilterOptions } from "../../controls/AVGrid/filters/useFilters";
 import { UiText, ViewMessage } from "../../../../shared/ViewMessage";
-import {
-    createIdColumn,
-    getRowKey,
-    getWorkingData,
-    idColumnKey,
-    removeIdColumn,
-} from "../useGridData";
-import {
-    defaultCompare,
-    filterRows,
-    rowsToCsvText,
-} from "../../controls/AVGrid/avGridUtils";
+import { getRowKey, idColumnKey, removeIdColumn, parseEditorContent, serializeEditorInitialJson } from "../useGridData";
+import { defaultCompare, filterRows, rowsToCsvText } from "../../controls/AVGrid/avGridUtils";
 import { AVGridModel } from "../../controls/AVGrid/model/AVGridModel";
 import {
     gridEditorChangedCommand,
@@ -28,7 +14,7 @@ import {
     isGridEditorChangedCommand,
     isGridEditorCommand,
 } from "../../../../shared_internal/grid-editor-commands";
-import { csvToRecords } from "../../common/utils/csvUtils";
+import { GridColumn } from "../../../../shared/commands/output-grid";
 
 const defaultGridViewState = {
     isCsv: false,
@@ -40,6 +26,7 @@ const defaultGridViewState = {
     withColumns: false,
     delimiter: ",",
     filters: [] as TFilter[],
+    error: "",
 };
 
 type GridViewState = typeof defaultGridViewState;
@@ -47,194 +34,191 @@ type GridViewState = typeof defaultGridViewState;
 class GridViewModel extends TModel<GridViewState> {
     gridRef: AVGridModel<any> | undefined = undefined;
     maxRowId = 0;
+    currentContent = "";
+    initialized = false;
+    private gridColumns: GridColumn[] | undefined;
+    private gridTitle: UiText = "";
+    private rowIndex = new Map<string, any>();
+    private indexedRows: any[] | undefined;
 
-    sendMessage = (message: ViewMessage<any, string>) => {
-        window.vscode.postMessage(message);
+    private ensureRowIndex = (rows: any[]) => {
+        if (rows === this.indexedRows) return;
+        this.rowIndex = new Map(rows.map((row) => [getRowKey(row), row]));
+        this.indexedRows = rows;
     };
+
+    sendMessage = (message: ViewMessage<any, string>) => window.vscode.postMessage(message);
 
     onWindowMessage = (event: MessageEvent<any>) => {
         const message = event.data as ViewMessage<any, string>;
-        if (message?.command) {
-            if (!isGridEditorCommand(message)) {
-                return;
-            }
-
-            if (isGridEditorChangedCommand(message)) {
-                this.updateGridDataFromContent(message.data?.content);
-            }
+        if (!message?.command || !isGridEditorCommand(message)) return;
+        if (isGridEditorChangedCommand(message) && typeof message.data?.content === "string") {
+            this.updateGridDataFromContent(message.data.content);
         }
     };
 
     setFocus = (focus?: SetStateAction<CellFocus | undefined>) => {
-        this.state.update((s) => {
-            s.focus = focus ? resolveState(focus, () => s.focus) : undefined;
-        });
+        this.state.update((s) => { s.focus = focus ? resolveState(focus, () => s.focus) : undefined; });
     };
-
-    setSearch = (search: string) => {
-        this.state.update((s) => {
-            s.search = search;
-        });
-    };
-
-    clearSearch = () => {
-        this.state.update((s) => {
-            s.search = "";
-        });
-    };
+    setSearch = (search: string) => this.state.update((s) => { s.search = search; });
+    clearSearch = () => this.state.update((s) => { s.search = ""; });
 
     toggleWithColumns = () => {
-        this.state.update((s) => {
-            s.withColumns = !s.withColumns;
-        });
+        this.state.update((s) => { s.withColumns = !s.withColumns; });
         this.updateGridData();
     };
-
     setDelimiter = (delimiter: string) => {
-        this.state.update((s) => {
-            s.delimiter = delimiter || ",";
-        });
+        this.state.update((s) => { s.delimiter = delimiter || ","; });
         this.updateGridData();
     };
-
     setFilters = (value: SetStateAction<TFilter[]>) => {
-        this.state.update((s) => {
-            s.filters = resolveState(value, () => this.state.get().filters);
+        this.state.update((s) => { s.filters = resolveState(value, () => this.state.get().filters); });
+    };
+
+    private liveColumns = () => this.gridRef?.state.get().columns ?? this.state.get().columns;
+
+    private mergeColumns = (fresh: Column[], live: Column[], isCsv: boolean) => {
+        const freshByKey = new Map(fresh.map((column) => [String(column.key), column]));
+        const retained = live.flatMap((column) => {
+            const next = freshByKey.get(String(column.key));
+            if (!next) return [];
+            freshByKey.delete(String(column.key));
+            return [{ ...next, ...column, key: next.key, name: isCsv ? String(next.key) : column.name }];
         });
+        return [...retained, ...fresh.filter((column) => freshByKey.has(String(column.key)))];
+    };
+
+    private parseCurrentContent = () => {
+        const { isCsv, withColumns, delimiter } = this.state.get();
+        const live = this.liveColumns();
+        try {
+            const data = parseEditorContent(this.currentContent, isCsv, withColumns, delimiter, this.gridColumns);
+            const rows = data.rows.map((row) => ({ ...row, [idColumnKey]: String(this.maxRowId++) }));
+            const mergedColumns = this.mergeColumns(data.columns, live, isCsv);
+            const schemaChanged = live.map((column) => String(column.key)).join("\0") !== mergedColumns.map((column) => String(column.key)).join("\0");
+            this.state.update((s) => {
+                s.rows = rows;
+                s.columns = mergedColumns;
+                s.error = "";
+                s.focus = undefined;
+                if (schemaChanged) s.filters = [];
+            });
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            const formatted = isCsv && !message.startsWith("CSV parse error:")
+                ? `CSV parse error: ${message}`
+                : message;
+            this.state.update((s) => { s.error = formatted; });
+        }
     };
 
     updateGridData = () => {
-        const { withColumns, delimiter } = this.state.get();
-        const data = getWorkingData(withColumns, delimiter);
-        this.maxRowId = data.rows.length;
-        this.state.update((s) => {
-            s.isCsv = data.isCsv ?? false;
-            s.columns = data.columns;
-            s.rows = data.rows;
-            s.title = data.title ?? "";
-        });
+        if (!this.initialized) {
+            const input = window.appInput?.gridInput;
+            const isCsv = window.appInput?.viewType === "grid";
+            this.gridColumns = input?.gridColumns;
+            this.gridTitle = input?.gridTitle ?? "";
+            this.state.update((s) => { s.isCsv = isCsv; s.title = this.gridTitle; });
+            if (isCsv) {
+                this.currentContent = input?.csvData ?? "";
+            } else if (input?.jsonData !== undefined) {
+                try {
+                    this.currentContent = serializeEditorInitialJson(input.jsonData);
+                } catch (error) {
+                    this.initialized = true;
+                    this.state.update((s) => { s.error = error instanceof Error ? error.message : "JSON parse error"; });
+                    return;
+                }
+            } else {
+                this.initialized = true;
+                this.state.update((s) => { s.error = "JSON parse error: missing initial JSON"; });
+                return;
+            }
+            this.initialized = true;
+        }
+        this.parseCurrentContent();
     };
 
     updateGridDataFromContent = (content?: string) => {
-        const { isCsv, withColumns, delimiter } = this.state.get();
-        let rows = [];
-        try {
-            if (isCsv) {
-                rows = csvToRecords(content ?? "", withColumns, delimiter);
-            } else {
-                rows = JSON.parse(content ?? "[]");
-            }
-        } catch (e) {
-            console.error(e);
-        }
-        rows = createIdColumn(rows);
-        if (this.gridRef) {
-            this.gridRef.models.focus.focusFromIndex = true;
-        }
-        this.state.update((s) => {
-            s.rows = rows;
-        });
+        if (typeof content !== "string") return;
+        this.currentContent = content;
+        this.parseCurrentContent();
     };
 
-    onGetOptions: TOnGetFilterOptions = (
-        columns: Column[],
-        filters: TFilter[],
-        columnKey: string,
-        search?: string
-    ) => {
+    onGetOptions: TOnGetFilterOptions = (columns, filters, columnKey, search) => {
         const uniqueValues = new Set<any>();
-        filterRows(
-            this.state.get().rows,
-            columns,
-            search,
-            filters?.filter((f) => f.columnKey !== columnKey)
-        ).forEach((i) => uniqueValues.add(i[columnKey]));
+        filterRows(this.state.get().rows, columns, search, filters?.filter((f) => f.columnKey !== columnKey))
+            .forEach((row) => uniqueValues.add(row[columnKey]));
         const options = Array.from(uniqueValues);
         options.sort(defaultCompare());
-        return options.map((i) => ({
-            value: i,
-            label: i === undefined ? "(undefined)" : i === null ? "(null)" : i?.toString(),
-            italic: i === undefined || i === null,
-        }));
+        return options.map((value) => ({ value, label: value === undefined ? "(undefined)" : value === null ? "(null)" : value?.toString(), italic: value === undefined || value === null }));
     };
 
     get recordsCount() {
         const rows = this.state.get().rows.length;
         const visibleRows = this.gridRef?.data.rows.length ?? rows;
-        return visibleRows === rows
-            ? `[${rows} rows]`
-            : `[${visibleRows} of ${rows} rows]`;
+        return visibleRows === rows ? `[${rows} rows]` : `[${visibleRows} of ${rows} rows]`;
     }
 
+    private blocked = () => Boolean(this.state.get().error);
     editRow = (columnKey: string, rowKey: string, value: any) => {
-        this.state.update((s) => {
-            const row = s.rows.find((r) => getRowKey(r) === rowKey);
-            if (row) {
-                (row as any)[columnKey] = value;
-            }
-        });
+        if (this.blocked()) return;
+        const state = this.state.get();
+        this.ensureRowIndex(state.rows);
+        const row = this.rowIndex.get(rowKey);
+        if (!row) return;
+        row[columnKey] = value;
+        const rows = state.rows.slice();
+        this.indexedRows = rows;
+        this.state.set({ ...state, rows });
     };
-
     onAddRows = (count: number, insertIndex?: number) => {
-        const newRows = Array.from({ length: count }, () => ({
-            [idColumnKey]: (this.maxRowId++).toString(),
-        }));
-        this.state.update((s) => {
-            if (insertIndex !== undefined) {
-                s.rows.splice(insertIndex, 0, ...newRows);
-            } else {
-                s.rows.push(...newRows);
-            }
-        });
+        if (this.blocked() || (this.state.get().isCsv && !this.state.get().columns.length)) return [];
+        const newRows = Array.from({ length: count }, () => ({ [idColumnKey]: String(this.maxRowId++) }));
+        this.state.update((s) => { if (insertIndex !== undefined) s.rows.splice(insertIndex, 0, ...newRows); else s.rows.push(...newRows); });
         return newRows;
     };
-
     onDeleteRows = (rowKeys: string[]) => {
-        this.state.update((s) => {
-            s.rows = s.rows.filter((r) => !rowKeys.includes(getRowKey(r)));
-        });
+        if (this.blocked()) return;
+        this.state.update((s) => { s.rows = s.rows.filter((row) => !rowKeys.includes(getRowKey(row))); });
     };
 
     private getCsvContent = (delimiter: string, withColumns: boolean) => {
         const { rows, columns } = this.state.get();
-        return rowsToCsvText(rows, columns, withColumns, delimiter) ?? "";
+        return rowsToCsvText(rows, columns, withColumns, delimiter);
     };
-
-    private getJsonContent = () => {
-        const { rows } = this.state.get();
-        return JSON.stringify(removeIdColumn(rows), null, 4);
-    };
-
+    private getJsonContent = () => JSON.stringify(removeIdColumn(this.state.get().rows), null, 4);
     onDataChanged = () => {
-        const content = this.state.get().isCsv
-            ? this.getCsvContent(this.state.get().delimiter, this.state.get().withColumns)
-            : this.getJsonContent();
+        if (this.blocked()) return;
+        const state = this.state.get();
+        const content = state.isCsv ? this.getCsvContent(state.delimiter, state.withColumns) : this.getJsonContent();
+        if (content === undefined || (state.isCsv && !state.columns.length)) return;
+        this.currentContent = content;
         this.sendMessage(gridEditorChangedCommand({ content }));
     };
-
     onUpdateRows = (updateFunc: (rows: any[]) => any[]) => {
+        if (this.blocked()) {
+            this.gridRef?.models.columns.updateColumns(() => this.state.get().columns);
+            return;
+        }
         const rows = this.state.get().rows;
         const updatedRows = updateFunc(rows);
         if (updatedRows !== rows) {
-            this.state.update((s) => {
-                s.rows = updatedRows;
-            });
+            this.state.update((s) => { s.rows = updatedRows; });
             this.onDataChanged();
         }
     };
-
     saveAsJson = () => {
-        const content = this.getJsonContent();
-        this.sendMessage(gridEditorSaveAsCommand({ content, format: "json" }));
+        if (this.blocked() || (this.state.get().isCsv && !this.state.get().columns.length)) return;
+        this.sendMessage(gridEditorSaveAsCommand({ content: this.getJsonContent(), format: "json" }));
     };
-
     saveAsCsv = () => {
-        const { delimiter, withColumns, isCsv } = this.state.get();
+        if (this.blocked()) return;
+        const { delimiter, withColumns, isCsv, columns } = this.state.get();
+        if (!columns.length) return;
         const content = this.getCsvContent(delimiter, isCsv ? withColumns : true);
-        this.sendMessage(gridEditorSaveAsCommand({ content, format: "csv" }));
+        if (content !== undefined) this.sendMessage(gridEditorSaveAsCommand({ content, format: "csv" }));
     };
 }
 
-export const gridViewModel = new GridViewModel(
-    new TGlobalState(defaultGridViewState)
-);
+export const gridViewModel = new GridViewModel(new TGlobalState(defaultGridViewState, false));

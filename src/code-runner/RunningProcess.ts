@@ -35,6 +35,13 @@ import { isFileSaveCommand } from "../../shared/commands/file-save";
 import { isFileOpenFolderCommand } from "../../shared/commands/file-openFolder";
 import { handleColorCoding } from "./handleColorCoding";
 import { BaseView } from "../web-view/BaseView";
+import { LineReader } from "./LineReader";
+
+// Output reader timing and protocol markers.
+/** Flush legacy PowerShell commands that omit their physical newline. */
+const STDOUT_IDLE_FLUSH_MS = 50;
+/** Finish even if a descendant keeps the child's output pipes open. */
+const CLOSE_AFTER_EXIT_GRACE_MS = 500;
 
 export class RunningProcess extends vscode.Disposable {
     private child: cp.ChildProcessWithoutNullStreams | null = null;
@@ -44,10 +51,18 @@ export class RunningProcess extends vscode.Disposable {
     private subscriptions: SubscriptionObject[] = [];
     private onConsoleLog: OnConsoleCommand | undefined;
     private onConsoleError: OnConsoleCommand | undefined;
-    private unprocessedLine: string = "";
+    private stdoutReader!: LineReader;
+    private stderrReader!: LineReader;
+    private stdoutIdleTimer: ReturnType<typeof setTimeout> | undefined;
+    private closeAfterExitTimer: ReturnType<typeof setTimeout> | undefined;
+    private exitCode: number | null = null;
+    private closeHandled = false;
+    private killRequested = false;
 
     constructor(view: BaseView, callOnDispose: () => any) {
         super(callOnDispose);
+        this.stdoutReader = new LineReader((line) => this.handleStdoutLine(line));
+        this.stderrReader = new LineReader(this.onError);
         this.view = view;
         this.viewIsBottomPanel = view.isBottomPanel;
 
@@ -79,14 +94,56 @@ export class RunningProcess extends vscode.Disposable {
         }
 
         if (this.child) {
-            this.child.kill("SIGKILL");
+            this.killProcess(this.child);
             this.child = null;
         }
     }
 
     stop = () => {
         if (this.child) {
-            this.child.kill("SIGKILL");
+            this.killProcess(this.child);
+        }
+    };
+
+    private killProcess = (child: cp.ChildProcessWithoutNullStreams) => {
+        if (this.killRequested || child.exitCode !== null || child.signalCode !== null) return;
+        this.killRequested = true;
+
+        let fallbackAttempted = false;
+        const fallbackToChildKill = () => {
+            if (fallbackAttempted || child.exitCode !== null || child.signalCode !== null) return;
+            fallbackAttempted = true;
+            try {
+                child.kill("SIGKILL");
+            } catch (error) {
+                console.error("Stopping script failed", error);
+            }
+        };
+
+        if (process.platform !== "win32" || !child.pid) {
+            fallbackToChildKill();
+            return;
+        }
+
+        try {
+            const killer = cp.spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+                windowsHide: true,
+                shell: false,
+                stdio: "ignore",
+            });
+            killer.on("error", (error) => {
+                console.error("taskkill failed", error);
+                fallbackToChildKill();
+            });
+            killer.on("close", (code) => {
+                if (code !== 0 && child.exitCode === null && child.signalCode === null) {
+                    console.error(`taskkill exited with code ${code}`);
+                    fallbackToChildKill();
+                }
+            });
+        } catch (error) {
+            console.error("taskkill failed", error);
+            fallbackToChildKill();
         }
     };
 
@@ -120,79 +177,193 @@ export class RunningProcess extends vscode.Disposable {
 
     private onStdout = (data: Buffer) => {
         if (!this.isRunning) return;
-        let text = data.toString();
-        if (this.unprocessedLine) {
-            text = this.unprocessedLine + text;
-            this.unprocessedLine = "";
-        }
-        const lines = text.split("\n");
-        if (lines.length && lines[lines.length - 1] === "") {
-            lines.pop();
-        }
-        const normalizedLines = this.normalizeCommandLines(lines);
-        normalizedLines.forEach(this.onLine);
+        this.stdoutReader.write(data);
+        this.armStdoutIdleFlush();
     };
 
-    private normalizeCommandLines = (lines: string[]) => {
-        const resultLines: string[] = [];
-        let currentLine = "";
-        while (lines.length) {
-            currentLine += lines.shift() || "";
-            if (currentLine.startsWith(commandLine)) {
-                const command = currentLine
-                    .substring(commandLine.length)
-                    .trim();
-                let commandValid = command.endsWith("}");
-                if (commandValid) {
-                    try {
-                        JSON.parse(command);
-                        commandValid = true;
-                    } catch {
-                        commandValid = false;
-                    }
-                }
-                if (commandValid) {
-                    resultLines.push(currentLine);
-                    currentLine = "";
-                }
+    private handleStdoutLine = (line: string) => {
+        if (!this.child) return;
+        if (!line.startsWith(commandLine)) {
+            this.onLine(line);
+            return;
+        }
+
+        let cursor = 0;
+        while (cursor < line.length) {
+            const markerAt = line.indexOf(commandLine, cursor);
+            if (markerAt === -1) {
+                if (cursor < line.length) this.onLine(line.slice(cursor));
+                return;
+            }
+            if (markerAt > cursor) {
+                this.onLine(line.slice(cursor, markerAt));
+            }
+            const objectStart = this.skipWhitespace(line, markerAt + commandLine.length);
+            const objectEnd = this.findJsonObjectEnd(line, objectStart);
+            if (objectEnd === -1) {
+                const nextMarker = this.findNextMarkerOutsideString(line, markerAt + commandLine.length);
+                const end = nextMarker === -1 ? line.length : nextMarker;
+                this.onLine(line.slice(markerAt, end));
+                cursor = end;
+                continue;
+            }
+
+            const parsed = this.parseCommandObject(line.slice(objectStart, objectEnd));
+            if (!parsed.ok) {
+                const nextMarker = this.findNextMarkerOutsideString(line, objectEnd);
+                const end = nextMarker === -1 ? line.length : nextMarker;
+                this.onLine(line.slice(markerAt, end));
+                cursor = end;
+                continue;
+            }
+            if (!parsed.value?.command) {
+                this.onLine(line.slice(markerAt, objectEnd));
             } else {
-                resultLines.push(currentLine);
-                currentLine = "";
+                this.handleCommand(parsed.value);
+            }
+
+            const afterWhitespace = this.skipWhitespace(line, objectEnd);
+            if (line.startsWith(commandLine, afterWhitespace)) {
+                cursor = afterWhitespace;
+            } else {
+                if (objectEnd < line.length) this.onLine(line.slice(objectEnd));
+                return;
             }
         }
-        if (currentLine) {
-            this.unprocessedLine += currentLine;
-        }
-        return resultLines;
     };
 
     private onStderr = (data: Buffer) => {
         if (!this.isRunning) return;
-        const text = data.toString();
-        const lines = text.trim().split("\n");
-        if (lines.length && lines[lines.length - 1] === "") {
-            lines.pop();
-        }
-        lines.forEach(this.onError);
+        this.stderrReader.write(data);
     };
 
     private onExit = (code: number | null) => {
-        if (!this.isRunning) return;
+        if (this.closeHandled || !this.child) return;
+        this.exitCode = code;
+        this.clearCloseAfterExitTimer();
+        this.closeAfterExitTimer = setTimeout(() => {
+            this.onClose(this.exitCode);
+        }, CLOSE_AFTER_EXIT_GRACE_MS);
+    };
 
-        setTimeout(() => {
-            // some time for the output to be flushed
-            this.view?.messageToOutput(
-                commands.log.log([
-                    {
-                        text: `[ ${this.fileName} ]`,
-                        styles: { color: "lightseagreen" },
-                    },
-                    ` exit code ${code}`,
-                ])
-            );
-            this.view?.messageToOutput(commands.script.stop());
-            this.dispose();
-        }, 100);
+    private onClose = (code: number | null) => {
+        this.clearCloseAfterExitTimer();
+        if (this.closeHandled || !this.child) return;
+        this.closeHandled = true;
+        this.clearStdoutIdleFlush();
+        this.stdoutReader.end();
+        this.stderrReader.end();
+        this.view?.messageToOutput(
+            commands.log.log([
+                {
+                    text: `[ ${this.fileName} ]`,
+                    styles: { color: "lightseagreen" },
+                },
+                ` exit code ${code}`,
+            ])
+        );
+        this.view?.messageToOutput(commands.script.stop());
+        this.dispose();
+    };
+
+    private clearCloseAfterExitTimer = () => {
+        if (this.closeAfterExitTimer) clearTimeout(this.closeAfterExitTimer);
+        this.closeAfterExitTimer = undefined;
+    };
+
+    private armStdoutIdleFlush = () => {
+        this.clearStdoutIdleFlush();
+        this.stdoutIdleTimer = setTimeout(() => {
+            this.stdoutIdleTimer = undefined;
+            if (!this.child) return;
+            const tail = this.stdoutReader.takeTail();
+            const consumed = this.dispatchCompleteCommandPrefix(tail);
+            this.stdoutReader.restoreTail(tail.slice(consumed));
+        }, STDOUT_IDLE_FLUSH_MS);
+    };
+
+    private clearStdoutIdleFlush = () => {
+        if (this.stdoutIdleTimer) clearTimeout(this.stdoutIdleTimer);
+        this.stdoutIdleTimer = undefined;
+    };
+
+    private dispatchCompleteCommandPrefix = (tail: string): number => {
+        let cursor = this.skipWhitespace(tail, 0);
+        if (!tail.startsWith(commandLine, cursor)) return 0;
+        let consumed = 0;
+        while (tail.startsWith(commandLine, cursor)) {
+            const objectStart = this.skipWhitespace(tail, cursor + commandLine.length);
+            const objectEnd = this.findJsonObjectEnd(tail, objectStart);
+            if (objectEnd === -1) break;
+            const parsed = this.parseCommandObject(tail.slice(objectStart, objectEnd));
+            if (!parsed.ok || !parsed.value?.command) break;
+            this.handleCommand(parsed.value);
+            consumed = objectEnd;
+            const afterWhitespace = this.skipWhitespace(tail, objectEnd);
+            if (!tail.startsWith(commandLine, afterWhitespace)) break;
+            consumed = afterWhitespace;
+            cursor = afterWhitespace;
+        }
+        return consumed;
+    };
+
+    private skipWhitespace = (text: string, start: number) => {
+        let cursor = start;
+        while (cursor < text.length && /\s/.test(text[cursor])) cursor++;
+        return cursor;
+    };
+
+    /** Returns the exclusive end of one balanced JSON object, or -1 if incomplete/invalidly balanced. */
+    private findJsonObjectEnd = (text: string, start: number): number => {
+        if (text[start] !== "{") return -1;
+        const stack: string[] = [];
+        let inString = false;
+        let escaped = false;
+        for (let i = start; i < text.length; i++) {
+            const char = text[i];
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (char === "\\") escaped = true;
+                else if (char === '"') inString = false;
+                continue;
+            }
+            if (char === '"') {
+                inString = true;
+            } else if (char === "{" || char === "[") {
+                stack.push(char);
+            } else if (char === "}" || char === "]") {
+                const open = stack.pop();
+                if ((char === "}" && open !== "{") || (char === "]" && open !== "[")) return -1;
+                if (!stack.length) return i + 1;
+            }
+        }
+        return -1;
+    };
+
+    private findNextMarkerOutsideString = (text: string, start: number): number => {
+        let inString = false;
+        let escaped = false;
+        for (let i = start; i < text.length; i++) {
+            const char = text[i];
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (char === "\\") escaped = true;
+                else if (char === '"') inString = false;
+            } else if (char === '"') {
+                inString = true;
+            } else if (text.startsWith(commandLine, i)) {
+                return i;
+            }
+        }
+        return -1;
+    };
+
+    private parseCommandObject = (json: string): { ok: true; value: any } | { ok: false } => {
+        try {
+            return { ok: true, value: JSON.parse(json) };
+        } catch {
+            return { ok: false };
+        }
     };
 
     private sendToProcess = (message: ViewMessage<any>) => {
@@ -214,6 +385,12 @@ export class RunningProcess extends vscode.Disposable {
     };
 
     run = async (filePath: string) => {
+        this.clearCloseAfterExitTimer();
+        this.exitCode = null;
+        this.clearStdoutIdleFlush();
+        this.stdoutReader = new LineReader((line) => this.handleStdoutLine(line));
+        this.stderrReader = new LineReader(this.onError);
+        this.closeHandled = false;
         this.isRunning = true;
         this.view?.messageToOutput(commands.script.start(filePath));
 
@@ -264,18 +441,23 @@ export class RunningProcess extends vscode.Disposable {
             ])
         );
 
+        this.killRequested = false;
         this.child = cp.spawn(
             `"${command}"`,
             args.map((arg) => `"${arg}"`),
             {
                 cwd: workDirectory,
                 shell: true,
+                env: fileExtension === ".py"
+                    ? { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1", PYTHONUNBUFFERED: "1" }
+                    : process.env,
             }
         );
 
         this.child.stdout.on("data", this.onStdout);
         this.child.stderr.on("data", this.onStderr);
         this.child.on("exit", this.onExit);
+        this.child.on("close", this.onClose);
     };
 
     // ToDo: Implement debugging for scripts
@@ -379,57 +561,44 @@ export class RunningProcess extends vscode.Disposable {
     //         );
     // };
 
-    private handleCommand = (line: string): boolean => {
-        if (line.startsWith(commandLine)) {
-            const command = line.substring(commandLine.length).trim();
-            let commandObj: any = null;
-            try {
-                commandObj = JSON.parse(command);
-            } catch (error) {
-                this.view?.messageToOutput(
-                    commands.log.error(
-                        `RunningProcess: Error parsing command: ${error}`
-                    )
-                );
-                return false;
+    private handleCommand = (commandObj: any): boolean => {
+        if (!commandObj?.command) return false;
+
+        if (isWindowGridCommand(commandObj)) {
+            handleWindowGridCommand(commandObj);
+        } else if (isWindowTextCommand(commandObj)) {
+            handleWindowTextCommand(commandObj);
+        } else if (isOnConsoleCommand(commandObj)) {
+            if (isOnConsoleLogCommand(commandObj)) {
+                this.onConsoleLog = commandObj;
+            } else {
+                this.onConsoleError = commandObj;
             }
-            if (commandObj?.command) {
-                if (isWindowGridCommand(commandObj)) {
-                    handleWindowGridCommand(commandObj);
-                } else if (isWindowTextCommand(commandObj)) {
-                    handleWindowTextCommand(commandObj);
-                } else if (isOnConsoleCommand(commandObj)) {
-                    if (isOnConsoleLogCommand(commandObj)) {
-                        this.onConsoleLog = commandObj;
-                    } else {
-                        this.onConsoleError = commandObj;
-                    }
-                } else if (isOutputCommand(commandObj)) {
-                    writeOutput(commandObj.data ?? "");
-                } else if (isOutputClearCommand(commandObj)) {
-                    clearOutput();
-                } else if (isFileOpenCommand(commandObj)) {
-                    handleFileOpenCommand(commandObj, (replayCommand) => {
-                        this.sendToProcess(replayCommand);
-                    });
-                } else if (isFileSaveCommand(commandObj)) {
-                    handleFileSaveCommand(commandObj, (replayCommand) => {
-                        this.sendToProcess(replayCommand);
-                    });
-                } else if (isFileOpenFolderCommand(commandObj)) {
-                    handleFileOpenFolderCommand(commandObj, (replayCommand) => {
-                        this.sendToProcess(replayCommand);
-                    });
-                } else {
-                    this.view?.messageToOutput(commandObj);
-                }
-                return true;
-            }
+        } else if (isOutputCommand(commandObj)) {
+            writeOutput(commandObj.data ?? "");
+        } else if (isOutputClearCommand(commandObj)) {
+            clearOutput();
+        } else if (isFileOpenCommand(commandObj)) {
+            handleFileOpenCommand(commandObj, (replayCommand) => {
+                this.sendToProcess(replayCommand);
+            });
+        } else if (isFileSaveCommand(commandObj)) {
+            handleFileSaveCommand(commandObj, (replayCommand) => {
+                this.sendToProcess(replayCommand);
+            });
+        } else if (isFileOpenFolderCommand(commandObj)) {
+            handleFileOpenFolderCommand(commandObj, (replayCommand) => {
+                this.sendToProcess(replayCommand);
+            });
+        } else {
+            this.view?.messageToOutput(commandObj);
         }
-        return false;
+        return true;
     };
 
     dispose = (): any => {
+        this.clearCloseAfterExitTimer();
+        this.clearStdoutIdleFlush();
         this.isRunning = false;
         this.subscriptions.forEach((s) => s.unsubscribe());
         this.subscriptions = [];

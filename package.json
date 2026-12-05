@@ -11,14 +11,12 @@
     },
     "icon": "icon.png",
     "engines": {
-        "vscode": "^1.70.0"
+        "vscode": "^1.74.0"
     },
     "categories": [
         "Other"
     ],
-    "activationEvents": [
-        "onCommand:interactiveScript.showGrid"
-    ],
+    "activationEvents": [],
     "main": "./out/src/extension.js",
     "contributes": {
         "customEditors": [
@@ -230,7 +228,7 @@
     },
     "devDependencies": {
         "@types/node": "^18.0.0",
-        "@types/vscode": "^1.70.0",
+        "@types/vscode": "1.74.0",
         "typescript": "^5.0.0",
         "vsce": "^2.15.0"
     },

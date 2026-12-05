@@ -18,6 +18,7 @@ type OutputItemListState = typeof defaultOutputItemListState;
 
 interface OutputItemListProps {
     items: ViewMessage[];
+    itemsVersion: number;
     replayMessage: (message: ViewMessage) => void;
     updateMessage: (message: ViewMessage) => void;
     sendMessage: (message: ViewMessage) => void;
@@ -28,17 +29,18 @@ export class OutputItemListModel extends TComponentModel<
     OutputItemListProps
 > {
     rowHeights: number[] = [];
+    lastItemCount = 0;
     gridModel: RenderGridModel | null = null;
     scrollingDown = new Date('2020-01-01');
 
     setProps = (props: OutputItemListProps) => {
-        if (this.oldProps?.items !== props.items) {
-            this.rowHeights.length = props.items?.length ?? 0;
+        if (!this.oldProps || this.oldProps.itemsVersion !== props.itemsVersion) {
+            const grew = props.items.length > this.lastItemCount;
+            this.lastItemCount = props.items.length;
+            this.rowHeights.length = props.items.length;
             this.updateRowHeight();
             this.gridModel?.update({ all: true });
-            if (this.oldProps && props.items.length > this.oldProps.items.length) {
-                this.scrollDown();
-            }
+            if (this.oldProps && grew) this.scrollDown();
         }
     };
 
@@ -107,7 +109,7 @@ export const OutputItemList = forwardRef(function OutputItemListComponent(
                 />
             );
         },
-        [items, model.setRowHeight, props.replayMessage, props.sendMessage, props.updateMessage],
+        [items, props.itemsVersion, model.setRowHeight, props.replayMessage, props.sendMessage, props.updateMessage],
     );
 
     return (

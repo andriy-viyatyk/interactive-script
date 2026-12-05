@@ -1,6 +1,5 @@
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from dateutil import tz
 from typing import Any, List, Mapping, Optional, TypedDict, Union
 from ..command import UiText, ViewMessage
 
@@ -23,11 +22,11 @@ class DateInputData:
         result_value = data.get("result")
         if isinstance(result_value, str):
             try:
-                dt_object = datetime.fromisoformat(result_value) if result_value else None
+                iso_value = result_value[:-1] + "+00:00" if result_value.endswith("Z") else result_value
+                dt_object = datetime.fromisoformat(iso_value) if iso_value else None
                 
                 if dt_object:
-                    local_timezone = tz.tzlocal()
-                    dt_local = dt_object.astimezone(local_timezone)
+                    dt_local = dt_object.astimezone()
                     self.result = dt_local.date()
                 else:
                     self.result = None

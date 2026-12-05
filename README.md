@@ -31,6 +31,20 @@ Please refer to the [**Version Compatibility Guide**](documentation/compatibilit
 ## Documentation
 [Contents](documentation/documentation.md)
 
+## Prerequisites
+
+See the [installation guide](documentation/installation.md) for setup details. Interactive Script requires VS Code
+1.74 or later and the runtime for the script language:
+
+- `.js`: Node.js on `PATH`.
+- `.ts`: Node.js and globally installed `ts-node` on `PATH` (`npm install -g ts-node typescript`).
+- `.ps1`: PowerShell 7 (`pwsh`) on `PATH`.
+- `.py`: Python 3.9 or later. The Microsoft Python extension is optional and supplies the selected interpreter by
+  default. Without it, configure `interactiveScript.pythonPathSource` and `interactiveScript.manualPythonPath`; the
+  fallback executable is `python`.
+
+Interactive scripts also need the appropriate JavaScript or Python package, or the copied PowerShell module.
+
 ## How to use
 
 1. Open a `.js`, `.ts`, `.py`, or `.ps1` file in VS Code.
@@ -92,7 +106,10 @@ The script’s outputs (styled logs, dialogs, grids, etc.) appear inside **"Scri
 
 ## Grid Editor
 
-The extension provides a dedicated [Grid Editor](documentation/grid.md) for JSON and CSV files, enabling you to view, modify, and manage your data directly within VS Code. You can open files with the Grid Editor in several ways:
+The extension provides a dedicated [Grid Editor](documentation/grid.md) for JSON and CSV files, enabling you to view,
+modify, and manage your data directly within VS Code. The file extension selects the format (`.csv` for CSV, `.json`
+for JSON); see the Grid Editor guide for empty files, invalid JSON, and CSV header behavior. You can open files with
+the Grid Editor in several ways:
 
 - A **button in the top right corner** of VS Code (visible when a JSON or CSV file is active) allows you to open that file in a grid editor.
 - The editor is also registered by the extension as the **default editor for files with extensions `*.grid.json` and `*.grid.csv`**.
@@ -139,13 +156,20 @@ Example demo scripts are available in the [GitHub repository](https://github.com
 3. Run `pip install interactive-script-py`.
 4. Open a `.py` file in VS Code, open the **"Script UI"** panel, and click **"Run"**.
 
+Python scripts launched by the extension use UTF-8 input/output and unbuffered output, so `print()` output appears as
+it is written. The Python library raises `EOFError("Interactive Script stdin closed")` for a pending dialog or request
+if the extension closes the script's input stream.
+
 #### Try the PowerShell demos:
 
 1. Open the `powershell_demo` folder in a terminal.
 
-2. No installation is required; the `interactive-script-ps.ps1` module is available directly in the `powershell_demo` folder.
+2. The module is included; PowerShell 7 (`pwsh`) is required.
 
 3. Open a `.ps1` file in VS Code, open the **"Script UI"** panel, and click **"Run"**.
+
+The PowerShell module sends each command on its own line and sets console input/output encoding to UTF-8. If you
+copied an older `interactive-script-ps.ps1`, copy the current module; older copies continue to work with the extension.
 
 > These demo scripts are useful for testing or exploring how to build interactive scripts using the `interactive-script-js`, `interactive-script-py`, or `interactive-script-ps.ps1` library/module.
 

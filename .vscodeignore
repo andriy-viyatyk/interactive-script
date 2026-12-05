@@ -18,9 +18,12 @@ pyrightconfig.json
 documentation
 build
 
-*.map.vscode-test
-tools
-doc
+**/*.map
+out/*.mjs
+.vscode-test/**
+shared_internal/**
+tools/**
+doc/**
 CLAUDE.md
 AGENTS.md
-.claude
+.claude/**

@@ -28,8 +28,8 @@ The "Interactive Script" VS Code extension empowers your scripts to become inter
 
 At its core, the communication between your executing script and the "Interactive Script" extension relies on standard input (`stdin`) and standard output (`stdout`).
 
-1.  **Script Execution:** When you click the "Run" button in the "Script UI" panel's header, the extension spawns a new process for your active JavaScript/TypeScript or Python file.
-2.  **Output Stream:** Your script, using the `interactive-script-js` or `interactive-script-py` client library, writes special command messages to its `stdout`.
+1.  **Script Execution:** When you click the "Run" button in the "Script UI" panel's header, the extension spawns a new process for your active JavaScript/TypeScript, Python, or PowerShell file.
+2.  **Output Stream:** Your script, using the matching client library or module, writes special command messages to its `stdout`.
 3.  **Input Stream:** The extension listens to the script's `stdout`. It reads all incoming messages and intelligently distinguishes between regular log output and specific "command messages" intended for the "Script UI" panel. For any regular text printed to `stdout`, it's displayed as a standard log in the panel.
 4.  **Command Recognition:** A command message is identified by a "magic line" (`[>-command-<]`) followed immediately by a JSON string. This JSON represents the specific command and its parameters (e.g., display a dialog, show a progress bar, or log styled text).
 5.  **UI Rendering:** Upon receiving a command message, the extension parses the JSON and performs the corresponding action in the "Script UI" panel – whether it's rendering an interactive dialog, updating a progress bar, displaying a grid, or showing styled logs.
@@ -69,6 +69,16 @@ These commands trigger an interactive element in the "Script UI" panel (like a d
 5.  The `await` call in your script then receives the result, and script execution continues.
 
 This asynchronous `await` pattern is essential for "request-response" commands, as it allows your script to pause gracefully while waiting for user input without blocking the entire VS Code UI.
+
+## Process and text encoding behavior
+
+On Windows, **Stop** and closing the separate output panel end the script's whole process tree. Python scripts launched
+by the extension use UTF-8 stdin/stdout and unbuffered output, so `print()` appears immediately. If the extension closes
+stdin while a Python dialog or request is pending, the library raises `EOFError("Interactive Script stdin closed")`.
+
+The PowerShell module writes each command on its own line and sets console input/output encoding to UTF-8. If your
+project has an older copied `interactive-script-ps.ps1`, replace it with the current module; old copies remain
+compatible with the extension.
 
 ---
 

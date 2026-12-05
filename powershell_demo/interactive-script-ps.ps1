@@ -26,6 +26,8 @@
 
 # Set the output encoding for the current PowerShell session to UTF8 without BOM
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 # Helper function to generate a new GUID
 function New-Guid {
@@ -52,6 +54,16 @@ function New-ViewMessage {
     }
 
     return $viewMessage
+}
+
+function Write-UiCommand {
+    param (
+        [Parameter(Mandatory=$true)]
+        [object]$Message
+    )
+
+    $payload = ConvertTo-Json -InputObject $Message -Compress -Depth 10
+    Write-Host "[>-command-<] $payload"
 }
 
 function Wait-ForResponse {
@@ -123,8 +135,7 @@ function New-ProgressObject {
         $commandMessage = New-ViewMessage -Command $selfRef._commandType -Data $currentProgressData -CommandId $selfRef._commandId -IsEvent $false
 
         # Serialize and send the command
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-        Write-Host "[>-command-<] $payload" -NoNewline
+        Write-UiCommand $commandMessage
 
         # Return null to prevent implicit output from this internal method
         return $null
@@ -206,8 +217,7 @@ function _Add-UiLogMethod {
         $commandMessage = New-ViewMessage -Command $CommandType -Data $Message -IsEvent $false
 
         # Serialize and send the command directly via Write-Host
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10 # Adjust depth as needed
-        Write-Host "[>-command-<] $payload" -NoNewline
+        Write-UiCommand $commandMessage
 
         # Return null as log commands are fire-and-forget
         return $null
@@ -251,12 +261,10 @@ function _Add-UiConfirmMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # 3. Manually construct JSON payload and send it via Write-Host -NoNewline
+        # Serialize and send this command as one physical line.
         # We need to manually serialize to JSON because New-ViewMessage returns PSCustomObject
         # and we need a raw string for Write-Host.
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10 # Adjust depth as needed
-
-        Write-Host "[>-command-<] $payload" -NoNewline # Send the command to the extension
+        Write-UiCommand $commandMessage
 
         # 4. Wait for the response from the extension via stdin
         $response = Wait-ForResponse -CommandId $commandId -ExpectedCommand $CommandType
@@ -298,10 +306,8 @@ function _Add-UiShowGridMethod {
         # Create the ViewMessage for output.grid
         $commandMessage = New-ViewMessage -Command $CommandType -Data $gridData -IsEvent $false
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10 # Adjust depth as needed
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # show_grid typically doesn't expect a direct response, so return null.
         return $null
@@ -378,10 +384,8 @@ function _Add-UiSelectRecordMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         # The response will contain 'result' (selected records) and 'resultButton'
@@ -420,10 +424,8 @@ function _Add-UiShowTextMethod {
         # Create the ViewMessage for output.text
         $commandMessage = New-ViewMessage -Command $CommandType -Data $textData -IsEvent $false
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # show_text typically doesn't expect a direct response, so return null.
         return $null
@@ -468,10 +470,8 @@ function _Add-UiButtonsMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         # The response will contain the 'result' property with the label of the clicked button.
@@ -534,10 +534,8 @@ function _Add-UiCheckboxesMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         # The response will contain 'result' (array of checked item labels)
@@ -594,10 +592,8 @@ function _Add-UiRadioboxesMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         # The response will contain 'result' (the label of the selected option)
@@ -649,10 +645,8 @@ function _Add-UiTextInputMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         # The response will contain 'result' (the text user typed)
@@ -728,10 +722,8 @@ function _Add-UiInputDateMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         # The response will contain 'result' (the selected date as UTC ISO string)
@@ -797,10 +789,8 @@ function _Add-UiInlineConfirmMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # 3. Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline # Send the command to the extension
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # 4. Wait for the response from the extension via stdin
         $response = Wait-ForResponse -CommandId $commandId -ExpectedCommand $CommandType
@@ -854,10 +844,8 @@ function _Add-UiInlineSelectMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         # The response will contain 'result' (the selected option object)
@@ -900,10 +888,8 @@ function _Add-UiWindowShowTextMethod {
         # Create the ViewMessage for window.text
         $commandMessage = New-ViewMessage -Command $CommandType -Data $windowTextData -IsEvent $false
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # window.text typically doesn't expect a direct response, so return null.
         return $null
@@ -950,10 +936,8 @@ function _Add-UiFileOpenMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         # The response will contain the 'data' property, which has the 'result' (array of file paths)
@@ -995,10 +979,8 @@ function _Add-UiFileOpenFolderMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         # The response will contain the 'data' property, which has the 'result' (array of folder paths)
@@ -1041,10 +1023,8 @@ function _Add-UiFileSaveMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         # The response will contain the 'data' property, which has the 'result' (single file path string)
@@ -1107,10 +1087,8 @@ function _Add-UiFileShowOpenMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         # The response will contain 'result' (array of selected file paths)
@@ -1165,10 +1143,8 @@ function _Add-UiFileShowOpenFolderMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         # The response will contain 'result' (array of selected folder paths)
@@ -1223,10 +1199,8 @@ function _Add-UiFileShowSaveMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         # The response will contain 'result' (single selected file path)
@@ -1259,10 +1233,8 @@ function _Add-UiInputGridMethod {
         # Extract the commandId for waiting
         $commandId = $commandMessage.commandId
 
-        # Manually construct JSON payload and send it via Write-Host -NoNewline
-        $payload = ConvertTo-Json -InputObject $commandMessage -Compress -Depth 10
-
-        Write-Host "[>-command-<] $payload" -NoNewline
+        # Serialize and send this command as one physical line.
+        Write-UiCommand $commandMessage
 
         # Wait for the response from the extension via stdin
         $response = Wait-ForResponse -CommandId $commandId -ExpectedCommand $CommandType

@@ -79,6 +79,10 @@ const GridViewRoot = styled(GlobalRoot)({
             color: color.text.light,
         },
     },
+    "& .grid-error": {
+        color: "var(--vscode-errorForeground)",
+        padding: "6px 8px",
+    },
 });
 
 export default function GridView() {
@@ -86,6 +90,7 @@ export default function GridView() {
     const model = gridViewModel;
     model.gridRef = gridRef.current;
     const state = model.state.use();
+    const readonly = Boolean(state.error) || (state.isCsv && state.columns.length === 0);
     const copyItems = useCopyItems(gridRef);
     const saveAsItems = useSaveAsItems();
     const [, /* unused */ setRefresh] = useState(0);
@@ -130,6 +135,7 @@ export default function GridView() {
                             size="mini"
                             type="flat"
                             title="Edit Columns"
+                            disabled={Boolean(state.error)}
                             onClick={(e) => {
                                 if (gridRef.current) {
                                     showColumnsOptions(
@@ -205,6 +211,7 @@ export default function GridView() {
                         size="small"
                         type="flat"
                         title="Save as..."
+                        disabled={readonly}
                         onClick={(e) => {
                             showPopupMenu(e.clientX, e.clientY, saveAsItems, {
                                 elementRef: e.currentTarget,
@@ -216,6 +223,7 @@ export default function GridView() {
                         <SaveAsIcon />
                     </Button>
                 </div>
+                {state.error && <div className="grid-error" role="alert">{state.error}</div>}
                 <FilterBar className="filter-bar" gridModel={gridRef.current} />
                 <AVGrid
                     ref={gridRef}
@@ -227,10 +235,11 @@ export default function GridView() {
                     searchString={state.search}
                     filters={state.filters}
                     onVisibleRowsChanged={onVisibleRowsChanged}
-                    editRow={model.editRow}
-                    onAddRows={model.onAddRows}
-                    onDeleteRows={model.onDeleteRows}
-                    onDataChanged={model.onDataChanged}
+                    readonly={readonly}
+                    editRow={readonly ? undefined : model.editRow}
+                    onAddRows={readonly ? undefined : model.onAddRows}
+                    onDeleteRows={readonly ? undefined : model.onDeleteRows}
+                    onDataChanged={readonly ? undefined : model.onDataChanged}
                 />
             </GridViewRoot>
         </FiltersProvider>

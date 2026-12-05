@@ -6,6 +6,17 @@ The integrated "**Grid Editor**" is a custom VS Code editor that provides a user
 
 The Grid Editor is automatically registered for files with the extensions `.grid.json` and `.grid.csv`. You can also open any JSON or CSV file by clicking a button in the top right corner of VS Code (visible when a JSON or CSV file is active) 
 
+The file type determines the grid format: `.csv` files open as CSV and `.json` files open as JSON. CSV options such
+as the delimiter and **First row is header** re-parse the current document text, preserving edits already made in the
+file. The grid includes all columns when CSV rows have different lengths, and columns added by an edit outside the
+grid appear in the grid. When headers are enabled, duplicate names receive suffixes such as `x`, `x_2`; those names
+are used when the CSV is saved.
+
+An empty `.grid.csv` opens in CSV mode, but cannot be edited until it has content. JSON must be an array of objects;
+other JSON shapes show **Not tabular JSON** and are read-only. If the JSON text does not parse, the grid shows the
+parse error, keeps the last valid rows visible, and does not write grid changes until the text is valid again. Numeric
+`0` is displayed and can be found with search.
+
 ### Key Features
 
 * **Intelligent Data Handling:** When you open a JSON file, the editor analyzes the objects in the JSON array to automatically detect the data types of each property (string, number, or boolean). It then creates a column for each property with the corresponding data type.

@@ -41,15 +41,27 @@ const OutputRoot = styled(GlobalRoot)({
 });
 
 const defaultOutputViewState = {
-    items: [] as ViewMessage[],
+    itemsVersion: 0,
     itemsState: {} as Record<string, Record<string, any>>,
     isRunning: false,
 };
 
 type OutputViewState = typeof defaultOutputViewState;
 
-class OutputViewModel extends TModel<OutputViewState> {
+export class OutputViewModel extends TModel<OutputViewState> {
+    items: ViewMessage[] = [];
+    private itemIndex = new Map<string, number>();
     private componentStates: Map<string, TComponentState<any>> = new Map();
+
+    private putMessage = (message: ViewMessage, appendIfMissing = true) => {
+        const index = this.itemIndex.get(message.commandId);
+        if (index !== undefined) this.items[index] = message;
+        else if (appendIfMissing) {
+            this.itemIndex.set(message.commandId, this.items.length);
+            this.items.push(message);
+        } else return;
+        this.state.update((state) => { state.itemsVersion++; });
+    };
 
     onWindowMessage = (event: MessageEvent<any>) => {
         const message = event.data as ViewMessage;
@@ -84,27 +96,20 @@ class OutputViewModel extends TModel<OutputViewState> {
                     });
                     return;
                 default:
-                    this.state.update((state) => {
-                        const existingIndex = state.items.findIndex(
-                            (item) => item.commandId === message.commandId
-                        );
-                        if (existingIndex >= 0) {
-                            state.items[existingIndex] = message;
-                        } else {
-                            state.items.push(message);
-                        }
-                    });
+                    this.putMessage(message);
                     break;
             }
         }
     };
 
     clearConsole = () => {
-        this.state.update((state) => {
-            state.items = [];
-            state.itemsState = {};
-        });
+        this.items = [];
+        this.itemIndex.clear();
         this.componentStates.clear();
+        this.state.update((state) => {
+            state.itemsState = {};
+            state.itemsVersion++;
+        });
     };
 
     sendMessage = (message: ViewMessage) => {
@@ -114,12 +119,10 @@ class OutputViewModel extends TModel<OutputViewState> {
     replayMessage = (message: ViewMessage) => {
         const replayMessage = { ...message, isResponse: true };
         if (!window.vscode) {
-            this.state.update((s) => {
-                s.items.push({
-                    commandId: v4(),
-                    command: "log.error",
-                    data: "Replay message failed: no vscode object",
-                });
+            this.putMessage({
+                commandId: v4(),
+                command: "log.error",
+                data: "Replay message failed: no vscode object",
             });
         } else {
             window.vscode.postMessage(replayMessage);
@@ -127,14 +130,7 @@ class OutputViewModel extends TModel<OutputViewState> {
     };
 
     updateMessage = (message: ViewMessage) => {
-        this.state.update((s) => {
-            s.items = s.items.map((item) => {
-                if (item.commandId === message.commandId) {
-                    return message;
-                }
-                return item;
-            });
-        });
+        this.putMessage(message, false);
     };
 
     toggleScriptRunning = () => {
@@ -224,7 +220,8 @@ export default function OutputView() {
             )}
             <OutputViewProvider context={context}>
             <OutputItemList
-                items={state.items}
+                items={model.items}
+                itemsVersion={state.itemsVersion}
                 replayMessage={model.replayMessage}
                 updateMessage={model.updateMessage}
                 sendMessage={model.sendMessage}

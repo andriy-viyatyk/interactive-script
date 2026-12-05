@@ -49,10 +49,7 @@ export function formatDispayValue(
             if (value instanceof Date) {
                 return value.toLocaleString();
             }
-            if (value || typeof value === "boolean") {
-                return value.toString();
-            }
-            break;
+            return value.toString();
         case "date":
         case "dateTime": {
             if (value instanceof Date) {
@@ -207,16 +204,16 @@ export function rowsToCsvText(
     withHeaders?: boolean,
     tabDelimeter?: boolean | string
 ): string | undefined {
-    if (!rows?.length || !columns?.length) return undefined;
+    if (!columns?.length || !rows) return undefined;
 
     const processRow = (row: any) =>
         columns.reduce<{ [key: string]: any }>((acc, c) => {
-            acc[c.name] = columnDisplayValue(c, row);
+            acc[String(c.key)] = columnDisplayValue(c, row);
             return acc;
         }, {});
 
     const records = [...rows.map((row) => processRow(row))];
-    const columnKeys = columns.map((c) => c.name);
+    const columnKeys = columns.map((c) => String(c.key));
 
     const delimiter = tabDelimeter === true ? "\t" : tabDelimeter;
 

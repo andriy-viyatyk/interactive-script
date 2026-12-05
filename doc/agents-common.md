@@ -151,8 +151,9 @@ Completing an epic: the same for all its tasks, then move the epic block to [epi
 ## Releases
 
 The extension, the npm library and the PyPI library have separate versions. The extension version is in
-`package.json`; `-dev` marks an unreleased version. The workflows in `.github/workflows/` publish on tags (to be split
-per package; see roadmap phase 1). Releasing and publishing is always the user's decision.
+`package.json`; `-dev` marks an unreleased version. Release workflows use `ext-v*`, `js-v*` and `py-v*` tags for the
+extension, npm library and PyPI library respectively. The user releases once at the end of the roadmap; do not create
+intermediate releases. Releasing and publishing is always the user's decision.
 
 ## Coding standards
 
