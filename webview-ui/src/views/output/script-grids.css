@@ -1,0 +1,13 @@
+.script-grid-entry { max-height: none; }
+.script-grid-host { width: 100%; min-width: 0; height: 300px; }
+.script-grid-host > [data-type="av-grid"], .script-grid-host > .avg-grid-wrap { width: 100%; }
+.script-grid-entry .dialog-buttons { flex: 0 0 auto; }
+/* Select record grows with its rows up to 400 px (av-grid growToHeight); a search pins the height inline. */
+.select-record-entry .script-grid-host { height: auto; }
+.select-record-entry .output-entry-header .search-field { flex: 0 1 220px; padding: 0; }
+.select-record-entry .search-field input { box-sizing: border-box; height: unset; padding: 4px; background: var(--p-bg-dark); color: var(--p-info); border: 1px solid var(--p-border); }
+.select-record-entry .search-field input:focus { border-color: var(--p-accent-hover); }
+.select-record-entry .search-field .kit-icon-button { width: 22px; height: 22px; padding: 2px; border: 1px solid transparent; background: transparent; color: var(--p-text-muted); }
+.select-record-entry .search-field .kit-icon-button:hover:not(:disabled), .select-record-entry .search-field .kit-icon-button:focus-visible { border-color: var(--p-border); color: var(--p-text); }
+.select-record-entry .search-icon svg { width: 14px; height: 14px; }
+.select-record-entry .clear-search[hidden] { display: none; }

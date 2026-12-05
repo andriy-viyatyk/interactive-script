@@ -55,6 +55,8 @@ These commands trigger an interactive element in the "Script UI" panel (like a d
 * `ui.dialog.confirm()`: Displays a confirmation dialog and waits for the user to click "Yes" or "No".
 * `ui.dialog.textInput()`: Presents a text input field and waits for the user to submit text.
 * `ui.dialog.selectRecord()`: Displays a record selection UI and waits for user choice.
+* Date input dialogs use the native date field and picker in the VS Code webview; date-only presets display on their
+  intended local calendar date, with the existing `Date` reply behavior.
 
 **How Request-Response Works:**
 

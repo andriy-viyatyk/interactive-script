@@ -1,6 +1,7 @@
 # Roadmap: fixes, refactoring and the webview migration
 
-**Date:** 2026-12-05 · **Status:** accepted direction; phases become epics when picked up.
+**Date:** 2026-12-05 · **Status:** all phases done (EPIC-001..009, completed 2026-12-06); not yet released. The
+user publishes one release; [release-notes-draft.md](release-notes-draft.md) lists the changes.
 
 Built from the December 2026 review. Details, file:line references and repro steps live in the review reports; this
 document orders the work.
@@ -175,6 +176,20 @@ force-graph board for this (usable from vscode-persephone-boards), so Interactiv
 
 ## Phase 8 — Script UI output view, framework-free (migration steps 5–6)
 
+**Done in [EPIC-009](epics/EPIC-009.md) (2026-12-06).**
+- **What landed.** The Script UI (bottom panel and separate panels) is framework-free: `webview-ui/src/views/output/`
+  (`OutputModel`, a list on av-grid's `MeasuredRowGrid`, an entry factory, entry views with their own error
+  fallback). Grid input and select record run on av-grid. React, Emotion, zustand, immer, react-dnd, react-datepicker
+  and the other React-only dependencies and files are deleted; the webview has one runtime dependency, `av-grid`.
+- **Behavior.** Unknown commands are ignored; the date dialogs use the native date field (open decision 2); text inputs
+  keep the native context menu (B21); select record has column filters and keeps `!Select` (B22); date-only presets
+  show the right day west of UTC (B14).
+- **Size.** Script UI start-up 155.2 KB + 102.5 KB later → 96.2 KB gzipped; all webview assets 269.4 → 105.1 KB; VSIX
+  323.4 → 157.7 KB.
+- **Long logs.** A 10,000-line loop renders in 2.0–2.9 s instead of 7.0–7.8 s, with frame gaps under 50 ms.
+- **Not done here:** the shared log-view package (still "Later").
+
+
 - `tools/dev-instance` `answer` finds every new dialog, including the date dialogs (it misses the React `input.date`
   buttons today; found in EPIC-006).
 - The output view ignores commands it does not know instead of storing an empty item (found in EPIC-003: an old
@@ -245,14 +260,15 @@ in EPIC-006 (US-022). The content-side workarounds are pure helpers in
 
 | Ask | Evidence at 2.14.1 | Workaround here |
 |---|---|---|
-| A batch "data changed" callback (`onRowsChange(rows)` or `onEditBatch`) after a paste, a range delete or a structural change | `src/options.ts` has `onEdit` per committed cell and `onAddRows` / `onDeleteRows` per operation, nothing per user action | grid editor coalesces saves in a microtask (phase 6); Script UI grids still need their own handling |
-| A grid-level read-only selection (`selectionReadonly`) | `selectColumn`, `selected`, `onSelectionChange` only (`src/options.ts`) | after the answer, `selectColumn: false` or put the old keys back in `onSelectionChange` (phase 8) |
+| A batch "data changed" callback (`onRowsChange(rows)` or `onEditBatch`) after a paste, a range delete or a structural change | `src/options.ts` has `onEdit` per committed cell and `onAddRows` / `onDeleteRows` per operation, nothing per user action | grid editor coalesces saves in a microtask (phase 6); the Script UI grid input reads `getRows()` in a microtask after each change (phase 8) |
+| A grid-level read-only selection (`selectionReadonly`) | `selectColumn`, `selected`, `onSelectionChange` only (`src/options.ts`) | after the answer the Script UI hides the checkbox column (`selectColumn: false`) and restores the stored keys in `onSelectionChange` (phase 8) |
 | Clearing a number cell gives `undefined`, not `0` | `defaultValidate` uses `Number(val)` (`src/gridUtils.ts`) | grid editor column `validate` uses `blankToUndefined` (phase 6) |
 | Numeric-aware sort for numbers stored as text (`localeCompare(…, { numeric: true })`) | the string comparator uses plain `localeCompare` (`src/gridUtils.ts`); `Column.sortValue` exists | grid editor `sortValue` uses `numericTextSortValue` on columns marked `numericText` (phase 6) |
-| Clipboard events in a VS Code webview reach the grid host when its cells are not selectable | workbench clipboard shortcuts call `document.execCommand`; Chromium dispatches the clipboard event at the selection owner or `body`, not av-grid's cells | grid editor handles Ctrl/Meta+C/X/V and Shift+Insert on its host using `getSelectionText`, `cut` and `paste` (phase 6); Script UI grids need the same handling in phase 8 |
+| Clipboard events in a VS Code webview reach the grid host when its cells are not selectable | workbench clipboard shortcuts call `document.execCommand`; Chromium dispatches the clipboard event at the selection owner or `body`, not av-grid's cells | grid editor handles Ctrl/Meta+C/X/V and Shift+Insert on its host using `getSelectionText`, `cut` and `paste` (phase 6); the Script UI grids use the same helper, `webview-ui/src/grid-clipboard.ts` (phase 8) |
 | A column with no data in sampled rows can be displayed without `Unknown column` validation | `C:/projects/av-grid/src/validate.ts:425-439` rejects an unknown key unless the column is computed | grid editor supplies a plain `formatValue` for columns with no row value (phase 6) |
 | `VirtualList.setSearch(text)` should call `onSearch` when the list was built with it (today only the list's own search box does, so a list filtered by its caller does not narrow) | `src/view/VirtualList.ts` `setSearch` → `applyFilter` only | the kit's ComboSelect filters its own items on `input` (US-024) |
 | `csvToRecords`: an option to report malformed quotes instead of accepting them | the parser accepts an unclosed quote and a quote inside an unquoted field (`src/core/csv.ts`) | a strict-quote check before parsing in `grid-data.ts` (US-022) |
+| `MeasuredRowGrid` reports committed row-height changes (an `onHeightsChange` or similar), so a host that follows new output can stay at the bottom | heights commit after a debounce (`MEASURED_ROW_DEBOUNCE_MS`) with no callback (`src/measured/MeasuredRowHeights.ts`) | the Script UI list keeps scrolling to the end for 1 s after each append (`OutputListView.keepFollowing`, phase 8) |
 
 ## Later
 
@@ -264,7 +280,8 @@ in EPIC-006 (US-022). The content-side workarounds are pure helpers in
 
 1. **Enter after a cell edit:** av-grid moves down. Accept it and update `documentation/grid.md`, or ask av-grid for an
    option.
-2. **Date input:** the native `<input type="date">` or a small calendar.
+2. **Date input:** decided in EPIC-009: the native `<input type="date">` with Chromium's picker (it works inside VS Code
+   webviews); no calendar to maintain.
 3. **Python `dateutil`:** drop it (recommended; the standard library is enough from 3.9 with a `Z` fix for
    `fromisoformat` before 3.11) or declare it.
 4. **Minimum VS Code:** `^1.74` (recommended) or keep `^1.70` with explicit activation events.

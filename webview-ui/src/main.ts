@@ -1,4 +1,3 @@
-import type { ComponentType } from "react";
 import type { WebViewType } from "../../shared/types";
 import { h } from "./ui/dom";
 import { renderUiText } from "./ui/ui-text";
@@ -13,18 +12,12 @@ if (typeof acquireVsCodeApi === "function") window.vscode = acquireVsCodeApi();
 else console.error("acquireVsCodeApi is not available");
 
 type MountView = (root: HTMLElement) => void;
-type ReactViewModule = { default: ComponentType };
 type ViewLoader = () => Promise<MountView>;
-
-async function loadReactView(loadView: () => Promise<ReactViewModule>): Promise<MountView> {
-    const [{ mountReactView }, view] = await Promise.all([import("./react-root"), loadView()]);
-    return (root) => mountReactView(root, view.default);
-}
 
 const dispatch: Record<WebViewType, ViewLoader> = {
     grid: () => import("./views/grid-editor/GridEditorView").then((module) => module.mountGridEditor),
     json: () => import("./views/grid-editor/GridEditorView").then((module) => module.mountGridEditor),
-    output: () => loadReactView(() => import("./components/OutputView/OutputView")),
+    output: () => import("./views/output/OutputView").then((module) => module.mountOutputView),
 };
 
 function isWebViewType(value: unknown): value is WebViewType {

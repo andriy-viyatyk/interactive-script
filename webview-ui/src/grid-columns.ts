@@ -165,3 +165,10 @@ export function getScriptGridData(value: unknown, supplied?: GridColumn[]) {
     const assigned = assignRowIds(removeIdColumn(sourceRows) ?? []);
     return { columns, rows: assigned.rows, nextId: assigned.nextId };
 }
+
+/** Script UI rows keep identity outside the row so user data can safely contain #intrnl-id. */
+export function getExternalScriptGridData(value: unknown, supplied?: GridColumn[]) {
+    const sourceRows = normalizeScriptRows(value).map((row) => ({ ...row }));
+    const columns = applyMetadata(inferColumns(sourceRows, false, false, [], "external"), supplied, false);
+    return { columns, rows: sourceRows };
+}

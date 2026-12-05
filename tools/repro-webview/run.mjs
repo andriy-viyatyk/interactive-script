@@ -10,10 +10,9 @@ const requestedEntry = process.argv[2];
 const entry = path.isAbsolute(requestedEntry) || requestedEntry.includes("/") || requestedEntry.includes("\\")
   ? path.resolve(process.cwd(), requestedEntry)
   : path.resolve(runnerDir, requestedEntry);
-const out = path.resolve(repoRoot, "out", path.basename(entry).replace(/\.tsx?$/, ".mjs"));
+const out = path.resolve(repoRoot, "out", path.basename(entry).replace(/\.ts$/, ".mjs"));
 await build({
   entryPoints: [entry], bundle: true, platform: "node", format: "esm", outfile: out,
   nodePaths: [path.resolve(runnerDir, "../../webview-ui/node_modules")], logLevel: "error",
-  jsx: "automatic",
 });
 await import(pathToFileURL(out).href);

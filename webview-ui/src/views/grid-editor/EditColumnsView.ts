@@ -4,7 +4,7 @@ import { createKitButton } from "../../ui/button";
 import { h } from "../../ui/dom";
 import { PopoverView } from "../../ui/popover";
 import type { EditColumnDraft } from "./EditColumnsModel";
-import { installGridClipboard } from "./grid-clipboard";
+import { installGridClipboard } from "../../grid-clipboard";
 
 interface EditColumnsActions {
     apply(drafts: readonly EditColumnDraft[], generation: number): { ok: boolean; error?: string };

@@ -22,10 +22,13 @@ Current libraries announce their protocol version when a script starts, and the 
 - Spawns a Node.js, ts-node, Python, or PowerShell process, streaming `stdout` and `stdin` to/from the **Script UI** panel
 - Requires the [`interactive-script-js`](https://www.npmjs.com/package/interactive-script-js), [`interactive-script-py`](https://pypi.org/project/interactive-script-py/) library, or the [`interactive-script-ps.ps1`](https://github.com/andriy-viyatyk/interactive-script/blob/main/powershell_demo/interactive-script-ps.ps1) module to build interactive scripts with:
   - Styled log output (`ui.log`, `ui.error`, `ui.warn`, `ui.success`, etc.)
-  - Interactive dialogs: buttons, confirms, text inputs, checkboxes, radio buttons
+  - Interactive dialogs: buttons, confirms, text and date inputs, checkboxes, radio buttons, and record selection
   - Embedded grids and text blocks in the panel
   - Programmatically opening a grid or text block in a central editor tab
   - Progress bars
+
+  - Date inputs use the native field and picker inside the VS Code webview. Date-only presets display as the same
+    local calendar date and keep the existing `Date` reply behavior.
 - Integrated **grid editor** for direct editing of JSON or CSV files, offering powerful filtering and sorting capabilities.
 - **Agent and board access**: AI agents and [Persephone Boards](https://github.com/andriy-viyatyk/vscode-persephone-boards)
   can write to the Script UI panel, ask you questions in dialogs, run workspace scripts and open grids through the

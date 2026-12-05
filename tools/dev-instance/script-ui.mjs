@@ -102,7 +102,7 @@ async function waitForWorkbenchCondition(pageFunction, args, timeoutMs, message)
 }
 
 function readVisibleRows() {
-  const rows = [...document.querySelectorAll('.output-item')];
+  const rows = [...document.querySelectorAll('[data-output-entry]')];
   return {
     count: rows.length,
     last: rows.at(-1)?.innerText ?? '',
@@ -110,20 +110,20 @@ function readVisibleRows() {
 }
 
 function hasNewOutput(baseline) {
-  const rows = [...document.querySelectorAll('.output-item')];
+  const rows = [...document.querySelectorAll('[data-output-entry]')];
   const lastText = rows.at(-1)?.innerText ?? '';
   return rows.length > baseline.count && lastText !== baseline.last;
 }
 
 async function panelSnapshot(tailCount) {
-  const scrollContainer = document.querySelector('#avg-container');
-  if (!scrollContainer) throw new Error('RenderGrid scroll container #avg-container is missing');
+  const scrollContainer = document.querySelector('[data-output-list]');
+  if (!scrollContainer) throw new Error('Script UI scroll container [data-output-list] is missing');
 
   const originalScrollTop = scrollContainer.scrollTop;
   const rowsByTop = new Map();
   const collectRenderedRows = () => {
-    for (const row of document.querySelectorAll('.output-item')) {
-      const cell = row.parentElement;
+    for (const row of document.querySelectorAll('[data-output-entry]')) {
+      const cell = row.parentElement?.parentElement;
       const top = Number.parseFloat(cell?.style.top ?? '');
       if (!Number.isFinite(top)) throw new Error('output row geometry is unavailable');
       rowsByTop.set(top, (row.innerText ?? '').trimEnd());
@@ -172,24 +172,8 @@ async function panelSnapshot(tailCount) {
 }
 
 async function prepareDialog(config) {
-  const items = [...document.querySelectorAll('.output-item')];
-  // Every dialog (buttons, confirm, text, checkboxes, radio, select-record, grid input) renders its answer buttons in
-  // `.dialog-buttons` (CommandButtonsView, OutputDialogButtons); answered dialogs keep them, disabled. Grid output and
-  // log rows have none, so they are never mistaken for a dialog. A text dialog's submit stays disabled until text is
-  // entered, so an editable text field also marks an open dialog. A select-record dialog's required button stays
-  // disabled until a record is selected; an answered dialog marks its pressed button with a check icon, so a dialog
-  // grid whose buttons carry no check icon is still open.
-  const isOpenGridDialog = item => Boolean(
-    item.querySelector('.dialog-buttons') &&
-    item.querySelector('.command-grid-view') &&
-    !item.querySelector('.dialog-buttons button svg'),
-  );
-  const activeDialog = [...items].reverse().find(item => isOpenGridDialog(item) || item.querySelector([
-    '.dialog-buttons button:enabled',
-    '.command-text-input [contenteditable]:not([contenteditable="false"])',
-    '.command-text-input input:enabled',
-    '.command-text-input textarea:enabled',
-  ].join(',')));
+  const candidates = [...document.querySelectorAll('[data-output-entry] [data-entry-state="open"], [data-output-entry][data-entry-state="open"]')];
+  const activeDialog = candidates.at(-1)?.closest('[data-output-entry]');
   if (!activeDialog) throw new Error('no current unanswered dialog');
 
   const visibleText = element => (element.innerText || element.textContent || '').trim();
@@ -202,52 +186,77 @@ async function prepareDialog(config) {
   };
 
   if (config.text !== undefined) {
-    const field = activeDialog.querySelector('.text-area-field[contenteditable],input,textarea');
+    const field = activeDialog.querySelector('[data-input-role="text"], [data-input-role="browse"]');
     if (!field) throw new Error('text input dialog not found');
     field.focus();
-    window.__interactiveScriptAnswerTarget = activeDialog;
+    window.__interactiveScriptAnswerTarget = { id: activeDialog.dataset.commandId, entry: activeDialog };
     return { needsText: true };
+  }
+
+  if (config.date !== undefined) {
+    const field = activeDialog.querySelector('[data-input-role="date"]');
+    if (!field || field.disabled) throw new Error('date input dialog not found');
+    field.value = config.date;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    if (field.value !== config.date) throw new Error('date input value did not match');
+  }
+
+  if (config.select !== undefined) {
+    // inline.select: type the option's label into the combo (it filters the list), take the first match with
+    // ArrowDown + Enter, and check that the field shows that label.
+    const field = activeDialog.querySelector('[data-input-role="select"]');
+    if (!field || field.disabled) throw new Error('select input not found');
+    field.focus();
+    field.value = config.select;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 60));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 60));
+    // Off focus the combo shows the selected option's label, not the typed text: blur before checking.
+    field.blur();
+    await new Promise(resolve => setTimeout(resolve, 60));
+    if (field.value !== config.select) throw new Error(`select option was not chosen: ${config.select}`);
   }
 
   for (const [label, wanted] of config.checks) {
     let checkbox = findUniqueLabel(
-      [...activeDialog.querySelectorAll('.checkboxes-container button')],
+      [...activeDialog.querySelectorAll('[data-input-role="checkbox"]')].map(input => input.closest('label')),
       label,
       'checkbox',
     );
-    const icon = checkbox.querySelector('svg');
-    if (!icon) throw new Error('checkbox icon markup is unavailable');
-    // CheckedIcon renders a path; UncheckedIcon renders only its outline rect.
-    const checked = Boolean(icon.querySelector('path'));
+    const input = checkbox?.querySelector('input[data-input-role="checkbox"]');
+    if (!input) throw new Error('checkbox input is unavailable');
+    const checked = input.checked;
     if (checked !== wanted) {
       checkbox.click();
       await new Promise(resolve => setTimeout(resolve, 30));
       checkbox = findUniqueLabel(
-        [...activeDialog.querySelectorAll('.checkboxes-container button')],
+      [...activeDialog.querySelectorAll('[data-input-role="checkbox"]')].map(input => input.closest('label')),
         label,
         'checkbox',
       );
     }
-    if (Boolean(checkbox.querySelector('svg path')) !== wanted) {
+    if (checkbox?.querySelector('input[data-input-role="checkbox"]')?.checked !== wanted) {
       throw new Error(`checkbox state did not update: ${label}`);
     }
   }
 
   if (config.radio !== undefined) {
     const radio = findUniqueLabel(
-      [...activeDialog.querySelectorAll('.radioboxes-container button')],
+      [...activeDialog.querySelectorAll('[data-input-role="radio"]')].map(input => input.closest('label')),
       config.radio,
       'radio',
     );
     radio.click();
     await new Promise(resolve => setTimeout(resolve, 30));
     const updatedRadio = findUniqueLabel(
-      [...activeDialog.querySelectorAll('.radioboxes-container button')],
+      [...activeDialog.querySelectorAll('[data-input-role="radio"]')].map(input => input.closest('label')),
       config.radio,
       'radio',
     );
-    // RadioCheckedIcon renders a second circle for its selected center.
-    if (!updatedRadio.querySelector('svg circle:nth-of-type(2)')) {
+    if (!updatedRadio.querySelector('input[data-input-role="radio"]')?.checked) {
       throw new Error('radio selection could not be verified');
     }
   }
@@ -255,32 +264,31 @@ async function prepareDialog(config) {
   if (config.record !== undefined) await selectRecord(activeDialog, config.record);
 
   const submitButton = findUniqueLabel(
-    [...activeDialog.querySelectorAll('.dialog-buttons button:enabled')],
+    [...activeDialog.querySelectorAll('[data-entry-buttons] button:enabled')],
     config.button,
     'button',
   );
-  window.__interactiveScriptAnswerTarget = activeDialog;
+  window.__interactiveScriptAnswerTarget = { id: activeDialog.dataset.commandId, entry: activeDialog };
   submitButton.click();
   return { submitted: true };
 
   async function selectRecord(item, recordText) {
-    const grid = item.querySelector('.command-grid-view');
-    const scrollContainer = grid?.querySelector('#avg-container');
+    const grid = item.querySelector('[data-entry-grid][data-grid-kind="select-record"]');
+    const scrollContainer = grid?.querySelector('[data-grid-scroll]');
     if (!grid || !scrollContainer) throw new Error('select-record grid is unavailable');
 
     const originalScrollTop = scrollContainer.scrollTop;
     const matches = new Map();
     try {
-      for (let page = 0; page < 100; page++) {
-        for (const cell of grid.querySelectorAll('.data-cell')) {
+      let previousTop = -1;
+      while (scrollContainer.scrollTop !== previousTop) {
+        previousTop = scrollContainer.scrollTop;
+        for (const cell of grid.querySelectorAll('[data-type="data-cell"][data-script-row-key]')) {
           if ((cell.innerText || '').trim() !== recordText) continue;
-          const row = cell.getAttribute('data-row');
-          const column = cell.getAttribute('data-col');
-          const top = Number.parseFloat(cell.style.top);
-          if (row === null || column === null || !Number.isFinite(top)) {
-            throw new Error('record row geometry is unavailable');
-          }
-          matches.set(`${row}:${column}`, { row, column, top });
+          const rowKey = cell.dataset.scriptRowKey;
+          // Position inside the scrolled content, so it stays valid while the search scrolls on past the match.
+          const contentTop = cell.getBoundingClientRect().top - scrollContainer.getBoundingClientRect().top + scrollContainer.scrollTop;
+          if (rowKey) matches.set(`${rowKey}:${cell.dataset.columnKey}`, { rowKey, contentTop });
         }
         if (matches.size > 1 || scrollContainer.scrollTop >= scrollContainer.scrollHeight - scrollContainer.clientHeight) break;
         scrollContainer.scrollTop = Math.min(
@@ -291,29 +299,27 @@ async function prepareDialog(config) {
       }
 
       if (matches.size !== 1) {
-        throw new Error(`record cell ${matches.size ? 'is ambiguous' : 'was not found in rendered rows'}`);
+        throw new Error(`record cell ${matches.size ? 'is ambiguous' : 'was not found'}`);
       }
       const target = [...matches.values()][0];
-      scrollContainer.scrollTop = Math.max(0, target.top - scrollContainer.clientHeight * 0.4);
+      scrollContainer.scrollTop = Math.max(0, target.contentTop - scrollContainer.clientHeight * 0.4);
       await new Promise(resolve => setTimeout(resolve, 45));
-      const cell = grid.querySelector(
-        `.data-cell[data-row="${target.row}"][data-col="${target.column}"]`,
-      );
+      const cell = [...grid.querySelectorAll('[data-type="data-cell"][data-script-row-key]')]
+        .find(candidate => candidate.dataset.scriptRowKey === target.rowKey && (candidate.innerText || '').trim() === recordText);
       if (!cell) throw new Error('record row could not be brought into view');
-
-      // The multiple-selection checkbox column renders its own cells without data-row/data-col, in a container offset
-      // by the header row; match it by on-screen row position instead.
-      const rowTop = cell.getBoundingClientRect().top;
-      const selectButton = grid.querySelector(`.data-cell[data-row="${target.row}"][data-col="0"] button`) ??
-        [...grid.querySelectorAll('.data-cell:not([data-col]) button')]
-          .find(button => Math.abs(button.closest('.data-cell').getBoundingClientRect().top - rowTop) < 2);
-      if (selectButton) selectButton.click();
-      else cell.click();
+      const multiple = grid.dataset.gridMultiple === 'true';
+      const selectCell = multiple && grid.querySelector(`[data-script-select-key="${CSS.escape(target.rowKey)}"]`);
+      if (multiple && !selectCell) throw new Error('record selection checkbox is unavailable');
+      const isSelected = multiple
+        ? Boolean(selectCell.querySelector('.avg-select-box.avg-checked'))
+        : Boolean(cell.closest('.avg-row-selected'));
+      if (!isSelected) (multiple ? selectCell : cell).click();
       await new Promise(resolve => setTimeout(resolve, 50));
-
-      const selected = [...grid.querySelectorAll(`.data-cell[data-row="${target.row}"]`)]
-        .some(rowCell => rowCell.classList.contains('row-selected'));
-      if (!selected) throw new Error('record selection did not update');
+      const selectedNow = multiple
+        ? Boolean(grid.querySelector(`[data-script-select-key="${CSS.escape(target.rowKey)}"] .avg-select-box.avg-checked`))
+        : Boolean([...grid.querySelectorAll('[data-type="data-cell"][data-script-row-key]')]
+          .find(candidate => candidate.dataset.scriptRowKey === target.rowKey)?.closest('.avg-row-selected'));
+      if (!selectedNow) throw new Error('record selection did not update');
     } finally {
       scrollContainer.scrollTop = originalScrollTop;
     }
@@ -321,12 +327,13 @@ async function prepareDialog(config) {
 }
 
 function finishTextInput({ text, button }) {
-  const item = window.__interactiveScriptAnswerTarget;
-  const field = item?.querySelector('.text-area-field[contenteditable],input,textarea');
+  const target = window.__interactiveScriptAnswerTarget;
+  const item = target?.entry;
+  const field = item?.querySelector('[data-input-role="text"], [data-input-role="browse"]');
   const value = field?.isContentEditable ? field.innerText : field?.value;
   if (value !== text) throw new Error('text input value did not match');
 
-  const buttons = [...item.querySelectorAll('.dialog-buttons button:enabled')]
+  const buttons = [...item.querySelectorAll('[data-entry-buttons] button:enabled')]
     .filter(candidate => (candidate.innerText || '').trim() === button);
   if (buttons.length !== 1) throw new Error('button label is missing or ambiguous');
   buttons[0].click();
@@ -334,26 +341,29 @@ function finishTextInput({ text, button }) {
 }
 
 function dialogSettled() {
-  const submittedDialog = window.__interactiveScriptAnswerTarget;
-  const settled = !submittedDialog ||
-    !submittedDialog.isConnected ||
-    ![...submittedDialog.querySelectorAll('.dialog-buttons button')].some(button => !button.disabled);
+  const target = window.__interactiveScriptAnswerTarget;
+  const current = target && [...document.querySelectorAll('[data-output-entry]')]
+    .find(entry => entry.dataset.commandId === target.id);
+  const state = entry => entry?.dataset.entryState ?? entry?.querySelector('[data-entry-state]')?.dataset.entryState;
+  // The list follows new output, so an answered entry can be virtualized away before this check: once the clicked
+  // entry is no longer rendered at all, the click was taken.
+  const settled = !target || state(current) === 'answered' || state(target.entry) === 'answered' ||
+    (!current && !target.entry.isConnected);
   if (settled) delete window.__interactiveScriptAnswerTarget;
   return settled;
 }
 
 function separateControlState() {
-  const button = document.querySelector('.output-header button');
+  const button = document.querySelector('[data-output-action="run-stop"]');
   if (!button || !button.getClientRects().length) return null;
-  // StopIcon is a rect; ARightIcon is a path.
   return {
-    stop: Boolean(button.querySelector('svg rect')),
-    run: Boolean(button.querySelector('svg path')),
+    stop: button.dataset.running === 'true',
+    run: button.dataset.running === 'false',
   };
 }
 
 function clickSeparateStop() {
-  const button = document.querySelector('.output-header button');
+  const button = document.querySelector('[data-output-action="run-stop"]');
   if (!button || !button.getClientRects().length) {
     throw new Error('separate output Stop button is missing or hidden');
   }
@@ -507,16 +517,25 @@ export async function evaluateHost(args) {
 export async function answerDialog(args) {
   const { values, positional } = parse(args, {
     button: 'value', text: 'value', check: 'value', radio: 'value',
-    record: 'value', separate: 'value', timeout: 'value',
+    record: 'value', date: 'value', select: 'value', separate: 'value', timeout: 'value',
   });
   ensureNoPositionals(positional);
   if (!values.button) throw new UsageError('answer requires --button <label>');
   const operationCount = Number(values.text !== undefined) +
     Number(values.radio !== undefined) +
     Number(values.record !== undefined) +
-    Number(Boolean(values.check?.length));
+    Number(Boolean(values.check?.length)) + Number(values.date !== undefined) +
+    Number(values.select !== undefined);
   if (operationCount > 1) {
-    throw new UsageError('--text, --radio, --record and --check are conflicting operations');
+    throw new UsageError('--text, --radio, --record, --check, --date and --select are conflicting operations');
+  }
+  if (values.date !== undefined) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(values.date);
+    const date = match && new Date(0);
+    if (match && date) date.setUTCFullYear(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    if (!match || !date || Number(match[1]) < 1 || date.getUTCFullYear() !== Number(match[1]) || date.getUTCMonth() !== Number(match[2]) - 1 || date.getUTCDate() !== Number(match[3])) {
+      throw new UsageError('--date must be a valid YYYY-MM-DD date');
+    }
   }
   const checks = (values.check ?? []).map(value => {
     const separator = value.lastIndexOf('=');
@@ -537,6 +556,8 @@ export async function answerDialog(args) {
     text: values.text,
     radio: values.radio,
     record: values.record,
+    date: values.date,
+    select: values.select,
     checks,
   };
 
@@ -637,17 +658,21 @@ async function pressWorkbenchKey(client, key, modifiers = []) {
     (modifiers.includes('shift') ? 8 : 0);
   const keyCode = key.length === 1
     ? key.toUpperCase().charCodeAt(0)
-    : ({ Enter: 13, Escape: 27 }[key] ?? 0);
-  const keyName = key.length === 1 ? key.toLowerCase() : key;
+    : ({ Enter: 13, Escape: 27, Tab: 9, Space: 32 }[key] ?? 0);
+  const keyName = key.length === 1 ? key.toLowerCase() : key === 'Space' ? ' ' : key;
   const code = key.length === 1 ? `Key${key.toUpperCase()}` : key;
+  // Enter needs a keyDown with text: Chromium activates a focused button (and submits) from the char event that
+  // follows it, which a rawKeyDown does not produce.
+  const text = key === 'Enter' && !modifierMask ? String.fromCharCode(13) : undefined;
 
-  for (const type of ['rawKeyDown', 'keyUp']) {
+  for (const type of [text ? 'keyDown' : 'rawKeyDown', 'keyUp']) {
     await client.send('Input.dispatchKeyEvent', {
       type,
       key: keyName,
       code,
       windowsVirtualKeyCode: keyCode,
       modifiers: modifierMask,
+      ...(type === 'keyDown' ? { text, unmodifiedText: text } : {}),
     });
   }
 }

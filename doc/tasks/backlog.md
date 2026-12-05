@@ -26,3 +26,7 @@ Ideas and future tasks not yet planned. Planned work is ordered in [roadmap.md](
   import `./constants` (for example `ui.show.textBlock.ts`) fail with `ERR_MODULE_NOT_FOUND` (found in EPIC-005). Use
   explicit `.ts` import extensions in the demos (with `allowImportingTsExtensions` in `demo/tsconfig.json`) or document
   installing ts-node in `demo/`.
+- [ ] **PowerShell demo files under Windows PowerShell 5.1.** `powershell_demo/components/show_text.ps1` (and any demo
+  with non-ASCII text) is UTF-8 without a BOM, so `powershell.exe` 5.1 reads it as ANSI and prints `Elenaâ€™s` (found in
+  EPIC-009; the host already receives the wrong text, so it is not a webview issue). Save the demos with a UTF-8 BOM, or
+  keep them ASCII, and mention it for users' own scripts in the PowerShell docs.

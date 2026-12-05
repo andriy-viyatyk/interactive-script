@@ -14,9 +14,12 @@ const entries = Object.keys(manifest).filter((key) => manifest[key].isEntry);
 if (entries.length !== 1) fail(`Expected one Vite entry in ${manifestPath}, found ${entries.length}.`);
 const entryKey = entries[0];
 const entry = manifest[entryKey];
-const bridgeKey = Object.keys(manifest).find((key) => manifest[key].src === "src/react-root.tsx");
-const entryDynamicKeys = new Set(entry.dynamicImports ?? []);
-const viewKeys = [...entryDynamicKeys].filter((key) => key !== bridgeKey);
+const dynamicKeys = new Set(entry.dynamicImports ?? []);
+const viewKeys = [...dynamicKeys].filter((key) => {
+    const source = manifest[key]?.src ?? key;
+    return /^src\/views\/(?:output|grid-editor)\//.test(source);
+});
+if (viewKeys.length !== 2) fail(`Expected the output and grid-editor dynamic views, found ${viewKeys.length}: ${viewKeys.join(", ")}`);
 const sizeCache = new Map();
 
 function fail(message) {
@@ -73,7 +76,7 @@ function laterFiles(startKeys, loadedFiles) {
         const chunk = manifest[key];
         if (!chunk) fail(`Manifest key "${key}" is referenced but missing.`);
         for (const dynamicKey of chunk.dynamicImports ?? []) {
-            if (entryDynamicKeys.has(dynamicKey) || visited.has(dynamicKey)) continue;
+            if (dynamicKeys.has(dynamicKey) || visited.has(dynamicKey)) continue;
             const closure = staticClosure(dynamicKey);
             for (const file of closure.files) if (!loadedFiles.has(file)) found.add(file);
             for (const closureKey of closure.keys) pending.push(closureKey);
@@ -83,38 +86,30 @@ function laterFiles(startKeys, loadedFiles) {
 }
 
 const entryClosure = staticClosure(entryKey);
-const bridgeClosure = bridgeKey ? staticClosure(bridgeKey) : undefined;
 const entryFiles = entryClosure.files;
-const entryKeys = entryClosure.keys;
 const entryTotal = total(entryFiles);
 const kb = (bytes) => Math.round((bytes / 1024) * 10) / 10;
 const views = [];
 
 for (const viewKey of viewKeys) {
     const viewClosure = staticClosure(viewKey);
-    const isReact = Boolean(bridgeClosure && (
-        viewClosure.keys.has(bridgeKey) ||
-        [...viewClosure.keys].some((key) => !entryKeys.has(key) && bridgeClosure.keys.has(key))
-    ));
     const loadedFiles = new Set([...entryFiles, ...viewClosure.files]);
-    if (isReact && bridgeClosure) for (const file of bridgeClosure.files) loadedFiles.add(file);
     const ownFiles = [...loadedFiles].filter((file) => !entryFiles.has(file));
-    const ownTotal = total(ownFiles);
-    const delayedFrom = new Set(viewClosure.keys);
-    if (isReact && bridgeClosure) for (const key of bridgeClosure.keys) delayedFrom.add(key);
-    const later = laterFiles(delayedFrom, loadedFiles);
+    const startup = total(loadedFiles);
+    const own = total(ownFiles);
+    const later = laterFiles(viewClosure.keys, loadedFiles);
     const laterTotal = total(later);
     views.push({
         view: viewKey,
-        bridge: isReact ? "react" : "vanilla",
-        loadGz: kb(total(loadedFiles).gz),
-        loadRaw: kb(total(loadedFiles).raw),
-        ownGz: kb(ownTotal.gz),
-        laterGz: kb(laterTotal.gz),
-        files: ownFiles,
-        later: [...later],
+        startup: { raw: kb(startup.raw), gz: kb(startup.gz), files: loadedFiles.size },
+        own: { raw: kb(own.raw), gz: kb(own.gz), files: ownFiles.length },
+        later: { raw: kb(laterTotal.raw), gz: kb(laterTotal.gz), files: later.size },
     });
 }
+
+const entryCss = manifest["index.html"]?.css?.[0];
+if (!entryCss) fail('Host CSS contract missing: manifest["index.html"].css[0] is not defined.');
+if (!fs.existsSync(path.join(media, entryCss))) fail(`Host CSS contract broken: referenced CSS "${entryCss}" is missing.`);
 
 const assetDirectory = path.join(media, "assets");
 if (!fs.existsSync(assetDirectory)) fail(`Built assets directory is missing: ${assetDirectory}.`);
@@ -123,15 +118,17 @@ const allTotal = total(allFiles);
 const result = {
     entry: { gz: kb(entryTotal.gz), raw: kb(entryTotal.raw), files: [...entryFiles] },
     views,
+    hostCss: entryCss,
     allAssets: { gz: kb(allTotal.gz), raw: kb(allTotal.raw), count: allFiles.length },
 };
 
 if (process.argv.includes("--json")) console.log(JSON.stringify(result, null, 2));
 else {
     console.log(`entry                      ${String(result.entry.gz).padStart(7)} KB gz  (${result.entry.raw} KB raw)`);
-    for (const view of views) {
-        const later = view.laterGz ? `, +${view.laterGz} later` : "";
-        console.log(`${view.view.padEnd(26)} ${String(view.loadGz).padStart(7)} KB gz  (own ${view.ownGz}, ${view.bridge}${later})`);
+    for (const view of result.views) {
+        console.log(`${view.view.padEnd(34)} ${String(view.startup.gz).padStart(7)} KB gz / ${String(view.startup.raw).padStart(7)} KB raw startup (${view.startup.files} files)`);
+        console.log(`${"".padEnd(34)} own ${view.own.gz} KB gz / ${view.own.raw} KB raw; later ${view.later.gz} KB gz / ${view.later.raw} KB raw (${view.later.files} files)`);
     }
+    console.log(`host CSS contract           ${result.hostCss}`);
     console.log(`all assets (${result.allAssets.count} files)      ${String(result.allAssets.gz).padStart(7)} KB gz  (${result.allAssets.raw} KB raw)`);
 }

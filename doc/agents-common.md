@@ -36,15 +36,17 @@ src/                 extension host: code-runner/ (processLaunch.ts: how each la
                      callAdapter.ts owns input, trust and the agentAccess setting; panelMirror.ts records the panel)
 shared/              protocol: command types used by the host, the webview and the JS library
 shared_internal/     host ↔ webview messages for the grid editor
-webview-ui/          the webview, builds into ../media. src/main.ts is the framework-free entry: it reads appInput,
-                     receives the grid document and dispatches per view type (one table entry each). Grid/JSON uses
-                     the framework-free src/views/grid-editor/; the Script UI
-                     with its three grids stays React through phase 8, loaded via src/react-root.tsx. src/ui/ is the
-                     vanilla kit (View, h, icons, controls on av-grid; a dev-only gallery at `npm start` +
+webview-ui/          the framework-free TypeScript webview, builds into ../media. src/main.ts reads appInput,
+                     receives the grid document and dispatches to src/views/grid-editor/ or src/views/output/.
+                     src/ui/ is the vanilla kit (View, h, icons, controls on av-grid; a dev-only gallery at `npm start` +
                      ?gallery=1&theme=dark|light|high-contrast). src/theme.css maps VS Code theme variables to
                      av-grid's --p-* tokens (the only place with fallback color values). src/grid-data.ts is the
                      parse/serialize pipeline (CSV via av-grid, packed JSON validation), and re-exports helpers from
                      src/grid-columns.ts. That av-grid-free module holds column inference and Script UI row helpers.
+                     src/views/output/ is the Script UI: OutputModel (entries + id index + per-entry UI state),
+                     OutputListView (av-grid MeasuredRowGrid, follows new output), entry-factories.ts (command →
+                     entry view; unknown commands are ignored), EntryHost (per-entry error fallback), DialogFrame /
+                     EntryFrame. Entries expose the data-* contract that tools/dev-instance reads (its README).
 interactive-script-js/, interactive-script-py/, powershell_demo/   client libraries
 demo/, python_demo/, powershell_demo/   demo scripts, one per command
 documentation/       user documentation
@@ -86,11 +88,12 @@ change by running it:
   node tools/dev-instance/index.mjs eval '<js>'      # in the workbench page
   node tools/dev-instance/index.mjs eval --list      # CDP targets; webviews are iframe targets
   node tools/dev-instance/index.mjs eval --target vscode-webview '<js>'
+  node tools/dev-instance/index.mjs eval --target vscode-webview --cdp Input.insertText --params '{"text":"Ada"}'
   node tools/dev-instance/index.mjs logs | restart [--build] | restart --hard [--build] | status | stop
   node tools/dev-instance/index.mjs open <file>
   node tools/dev-instance/index.mjs run <file> [--separate]
   node tools/dev-instance/index.mjs panel [--separate <file>] [--tail <N>] [--json]
-  node tools/dev-instance/index.mjs answer --button <label> [--text <text>] [--check <label>=<on|off>] [--radio <label>] [--record <cell-text>] [--separate <file>]
+  node tools/dev-instance/index.mjs answer --button <label> [--text <text> | --check <label>=<on|off>... | --radio <label> | --date <YYYY-MM-DD> | --select <label> | --record <cell-text>] [--separate <file>]
   node tools/dev-instance/index.mjs script-stop [--separate <file>]
   node tools/dev-instance/index.mjs exthost-eval '<js>' [--json]
   ```
@@ -228,7 +231,7 @@ publishes. Publishing is restricted to the package-tag and Python manual-dispatc
   command must stay harmless on an old extension, which forwards unknown commands to the webview.
 - **Windows first:** most users run on Windows. Paths with spaces and non-ASCII text are normal input; never build a
   shell command line from a file name.
-- **Webview direction:** new webview code follows the roadmap target (framework-free TypeScript, av-grid, static CSS
-  with VS Code theme variables). Do not add new React components or React-only dependencies.
+- **Webview direction:** the webview uses no UI frameworks: framework-free TypeScript on the `ui/` kit and av-grid,
+  with static CSS and VS Code theme variables.
 - **No hardcoded colors** in the webview: use the `--p-*` tokens from `webview-ui/src/theme.css` (or `--vscode-*`).
   New webview code imports `av-grid` by named exports only (it tree-shakes; the whole grid is about 66 KB gzipped).

@@ -2,6 +2,49 @@
 
 Completed epics, newest first.
 
+## EPIC-009 — [Script UI output view, framework-free (roadmap phase 8)](EPIC-009.md)
+
+**Completed 2026-12-06.** Planned and implemented by Codex (plans on Terra, implementation on Luna); led, reviewed and
+verified by Claude, who also made the fixes found during verification. The last roadmap phase. No version bumps, no
+release, nothing pushed or committed (all work staged).
+
+- [x] [US-029: Vanilla output view core and display entries](../tasks/US-029-output-view-core/README.md)
+  - `webview-ui/src/views/output/`: `OutputModel`, the list on av-grid's `MeasuredRowGrid`, the entry factory,
+    `EntryHost` with a per-entry error fallback, `EntryFrame`.
+  - Display entries: logs (styled text), text block, progress, output grid.
+  - Unknown commands ignored.
+  - `03-state-perf.ts` ported; `09-long-log.mjs` added; the dev-instance tools read a `data-*` DOM contract.
+- [x] [US-030: Dialog and inline inputs](../tasks/US-030-output-inputs/README.md)
+  - Every non-grid dialog and inline input, with focus / Tab / Enter.
+  - The native date field (B14 fixed, reply unchanged). Native context menu on inputs (B21).
+  - `answer --date` / `--select`.
+- [x] [US-031: Grid input and select record on av-grid](../tasks/US-031-output-grids/README.md)
+  - Row identity outside the rows, clipboard keys through the shared `grid-clipboard.ts`, read-only after the answer.
+  - B22: `!Select` kept, column filters on.
+  - `answer --record` on av-grid; `eval --cdp`.
+- [x] [US-032: Remove React and the React-only dependencies; docs](../tasks/US-032-remove-react/README.md)
+  - React-era files and 19 dependencies removed (14 runtime, 5 dev); one runtime dependency left (`av-grid`).
+  - Repros ported (`01`, `02`, `06`), `05-dep-sizes.mjs` retired.
+  - Docs: `documentation/api.md`, `overview.md`, README, `webview-ui/README.md`, `agents-common.md` ("no UI frameworks").
+
+Results:
+- **Size.** Script UI start-up 155.2 KB + 102.5 KB later → 96.2 KB gzipped; all webview assets 269.4 → 105.1 KB
+  (12 → 7 files); VSIX 323.4 → 157.7 KB (29 → 24 files); webview lock file 289 → 177 packages.
+- **Long logs.** Headless 10,000 messages 19.2 → 3 ms; a 10,000-line loop in the test instance 7.0–7.8 s → 2.0–2.9 s,
+  largest frame gap about 105 → under 50 ms.
+
+Verified:
+- every `ci.yml` step locally (with the `npm ci` installs at the end) and the headless repros;
+- the isolated test instance (`epic9`): the JS, Python and PowerShell demos and every Python and PowerShell input
+  component to exit code 0, each dialog answered (`answer` and real mouse / keyboard input);
+- B14 with the panel in America/Los_Angeles; the old-library compat fixtures plus old-library date, select-record and
+  grid-input runs; the agent `panel` node (push, read, clear, `dialogResult`, the 2,000-entry mirror);
+- separate panels, hide / show, focus restore;
+- Dark Modern, Light+ and High Contrast.
+
+Left open: the epic's "Found, not in scope" (PowerShell demo encoding → backlog; `file.open` / `save` OS dialogs not
+walked; one new av-grid ask).
+
 ## EPIC-008 — [Remove the graph view (roadmap phase 7)](EPIC-008.md)
 
 **Completed 2026-12-05.** Planned, implemented and verified by Claude without Codex: the removal was mechanical and

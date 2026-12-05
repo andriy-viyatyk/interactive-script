@@ -4,14 +4,13 @@ const globals = globalThis as any;
 globals.window = {
     vscode: { postMessage: () => undefined, setState: () => undefined, getState: () => undefined },
     appInput: { viewType: "json" },
-    // UI modules imported along with OutputView register window listeners at load time.
+    // The headless output model has no DOM dependencies.
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
     dispatchEvent: () => true,
 };
 
-const { TGlobalState } = await import("../../webview-ui/src/common/classes/state");
-const { OutputViewModel } = await import("../../webview-ui/src/components/OutputView/OutputView");
+const { OutputModel } = await import("../../webview-ui/src/views/output/OutputModel");
 const { GridEditorModel } = await import("../../webview-ui/src/views/grid-editor/GridEditorModel");
 
 let failures = 0;
@@ -27,53 +26,50 @@ const timeIt = (label: string, action: () => void) => {
     return elapsed;
 };
 const message = (commandId: string, data: unknown) => ({
-    command: "log.text",
+    command: "log.text" as const,
     commandId,
     data,
 });
 
-const createOutputModel = () => new OutputViewModel(new TGlobalState({
-    itemsVersion: 0,
-    itemsState: {} as Record<string, Record<string, any>>,
-    isRunning: false,
-}));
+const createOutputModel = () => new OutputModel();
 
 // Warm the same model path before collecting the size series.
 const warmupOutput = createOutputModel();
-for (let i = 0; i < 100; i++) warmupOutput.onWindowMessage({ data: message(`warm-${i}`, i) } as MessageEvent);
+for (let i = 0; i < 100; i++) warmupOutput.append(message(`warm-${i}`, i));
 
 let tenThousandMessageElapsed = 0;
 for (const count of [2000, 5000, 10000]) {
     const model = createOutputModel();
     let notifications = 0;
-    model.state.subscribe(() => notifications++);
-    const startVersion = model.state.get().itemsVersion;
+    model.subscribe(() => notifications++);
     const elapsed = timeIt(`output model: ${count} distinct messages`, () => {
         for (let i = 0; i < count; i++) {
-            model.onWindowMessage({ data: message(`id-${i}`, `line ${i}`) } as MessageEvent);
+            model.append(message(`id-${i}`, `line ${i}`));
         }
     });
     if (count === 10000) tenThousandMessageElapsed = elapsed;
-    check(`${count} messages preserve count and order`, model.items.length === count && model.items[0].commandId === "id-0" && model.items[count - 1].commandId === `id-${count - 1}`);
-    check(`${count} messages notify and increment version`, notifications === count && model.state.get().itemsVersion === startVersion + count);
+    check(`${count} messages preserve count and order`, model.entries.length === count && model.entries[0]?.commandId === "id-0" && model.entries[count - 1]?.commandId === `id-${count - 1}`);
+    check(`${count} messages notify`, notifications === count);
 
     const retainedPosition = Math.floor(count / 2);
-    const oldMessage = model.items[retainedPosition];
-    const beforeReplacementCount = model.items.length;
-    const beforeReplacementVersion = model.state.get().itemsVersion;
+    const oldMessage = model.entries[retainedPosition]!;
+    const beforeReplacementCount = model.entries.length;
+    const beforeReplacementNotifications = notifications;
     const replacement = message(oldMessage.commandId, "updated");
-    model.onWindowMessage({ data: replacement } as MessageEvent);
-    check("same ID replaces in place without append", model.items.length === beforeReplacementCount && model.items[retainedPosition] === replacement && model.items[retainedPosition] !== oldMessage);
-    check("replacement notifies and increments version", model.state.get().itemsVersion === beforeReplacementVersion + 1);
+    model.append(replacement);
+    check("same ID replaces in place without append", model.entries.length === beforeReplacementCount && model.entries[retainedPosition] === replacement && model.entries[retainedPosition] !== oldMessage);
+    check("replacement notifies", notifications === beforeReplacementNotifications + 1);
 
-    const beforeUnknownVersion = model.state.get().itemsVersion;
+    const beforeUnknownNotifications = notifications;
     model.updateMessage(message("unknown-id", "ignored"));
-    check("unknown updateMessage does not append or notify", model.items.length === beforeReplacementCount && model.state.get().itemsVersion === beforeUnknownVersion);
+    check("unknown updateMessage does not append or notify", model.entries.length === beforeReplacementCount && notifications === beforeUnknownNotifications);
 
-    model.clearConsole();
-    const afterClearVersion = model.state.get().itemsVersion;
-    model.onWindowMessage({ data: message("reinserted", "after clear") } as MessageEvent);
-    check("clear then reinsert resets index and advances version", model.items.length === 1 && model.items[0].commandId === "reinserted" && model.state.get().itemsVersion === afterClearVersion + 1);
+    model.setState("state-id", "value", true);
+    const beforeClearNotifications = notifications;
+    model.clear();
+    model.append(message("reinserted", "after clear"));
+    check("clear then reinsert resets index and notifies", model.entries.length === 1 && model.entries[0]?.commandId === "reinserted" && notifications === beforeClearNotifications + 2);
+    check("clear releases per-entry state", model.getState("state-id", "value", false) === false);
 }
 check("10,000 message model path is under 1000 ms", tenThousandMessageElapsed < 1000);
 

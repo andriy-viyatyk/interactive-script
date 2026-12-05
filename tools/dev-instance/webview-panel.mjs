@@ -67,13 +67,13 @@ export async function connectPanelTarget(target, timeoutMs = 10_000) {
 
 function isDesiredPanel(
   { file, separate },
-  { path: panelPath, separate: panelSeparate, viewType, hasRenderGrid, hasOutputItems },
+  { path: panelPath, separate: panelSeparate, viewType, hasOutputList, hasOutputRoot },
 ) {
-  if (!hasRenderGrid) return false;
+  if (!hasOutputList || !hasOutputRoot) return false;
   if (separate) {
     return panelSeparate && samePath(panelPath, file);
   }
-  return !panelSeparate && (viewType === 'output' || (viewType === undefined && panelPath === null && hasOutputItems));
+  return !panelSeparate && (viewType === 'output' || (viewType === undefined && panelPath === null && hasOutputRoot));
 }
 
 function samePath(left, right) {
@@ -85,20 +85,16 @@ function samePath(left, right) {
 
 async function inspectPanel(panel, timeoutMs) {
   return evaluateInPanel(panel, function inspect() {
-    const header = document.querySelector('.output-header');
-    const pathElement = header?.querySelector('[title]');
-    const control = header?.querySelector('button');
+    const header = document.querySelector('[data-output-header]');
+    const control = header?.querySelector('[data-output-action="run-stop"]');
     // Isolated worlds cannot read appInput, so rendered rows/header identify the panel there.
     return {
       viewType: window.appInput?.viewType,
       separate: Boolean(header),
-      path: pathElement?.getAttribute('title') ?? null,
-      hasRenderGrid: Boolean(document.querySelector('#avg-container')),
-      hasOutputItems: Boolean(document.querySelector('.output-item')),
-      // StopIcon is a rect; ARightIcon is a path.
-      hasStopControl: Boolean(
-        control?.getClientRects().length && control.querySelector('svg rect'),
-      ),
+      path: header?.getAttribute('data-file-path') ?? null,
+      hasOutputList: Boolean(document.querySelector('[data-output-list]')),
+      hasOutputRoot: Boolean(document.querySelector('[data-script-ui="output"]')),
+      hasStopControl: Boolean(control?.getClientRects().length && control.dataset.running === 'true'),
     };
   }, {}, timeoutMs);
 }

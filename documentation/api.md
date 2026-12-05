@@ -219,7 +219,7 @@ For comprehensive examples demonstrating the usage of `ui.dialog.textInput()`, i
 
 #### `ui.dialog.dateInput(params?: UiText | DateInputData)` <a id="uidialogdateinput"></a>
 
-The `ui.dialog.dateInput()` method displays an inline interactive component within the "Script UI" panel that allows the user to select a date using a calendar interface. Script execution pauses until the user selects a date and clicks a button to confirm or cancel. This method is useful for gathering date-specific input from the user.
+The `ui.dialog.dateInput()` method displays an inline interactive component within the "Script UI" panel that allows the user to select a date. Its field is the browser's native `<input type="date">`, and its native picker works inside VS Code webviews. Script execution pauses until the user selects a date and clicks a button to confirm or cancel. This method is useful for gathering date-specific input from the user.
 
 The method accepts an optional `UiText` prompt or a `DateInputData` object for more detailed configuration.
 
@@ -232,7 +232,9 @@ The method accepts an optional `UiText` prompt or a `DateInputData` object for m
         * `buttons?: UiText[]`: Optional. An array of strings or `UiText` objects to be displayed as action buttons.
             * If not provided, the default button is `!Proceed` (disabled until a date is selected).
             * To make a button required (disabled until a date is selected), prefix its label with `!`, for example, `"!OK"`. This `!` character is a directive and will not be displayed on the UI button itself, nor will it be part of the `resultButton` value returned.
-        * `result?: Date`: Optional. An initial `Date` object to pre-select in the calendar.
+        * `result?: Date`: Optional. An initial `Date` object to pre-select in the date field.
+
+The date field displays the preset as a local calendar date. The reply remains a JavaScript `Date`; selecting a date returns local midnight for that date, preserving the existing API semantics.
 
 **Returns:**
 
@@ -331,7 +333,7 @@ For comprehensive examples demonstrating the usage of `ui.dialog.radioboxes()`, 
 
 The `ui.dialog.selectRecord()` method displays an inline interactive component within the "Script UI" panel that presents a table-like grid of records, allowing the user to select one or multiple entries. This is particularly useful when your script needs the user to choose from a large dataset. Script execution pauses until the user confirms their selection by clicking a button.
 
-The component is rendered as a bordered dialog with a title, a dynamic grid at the center, and buttons at the bottom. It also includes a search input field in the header for easy filtering of records. The grid offers rich functionality, including sorting, filtering data, and the ability for users to resize and reorder columns directly in the UI.
+The component is rendered as a bordered dialog with a title, a dynamic grid at the center, and buttons at the bottom. It includes a header search field that filters rows and highlights matching text. Separate column filters and sorting are available in the grid, along with column resizing and reordering.
 
 The method accepts either a simple array of records or a `SelectRecordData` object for more advanced configuration.
 
@@ -349,7 +351,7 @@ The method accepts either a simple array of records or a `SelectRecordData` obje
                 * `title?: string`: Optional. The display title for the column header. If not provided, the `key` will be used.
                 * `width?: number`: Optional. The initial width of the column in pixels.
         * `buttons?: UiText[]`: Optional. An array of strings or `UiText` objects to be displayed as action buttons.
-            * If not provided, the default button is `!Proceed` (disabled until at least one record is selected if `multiple` is true, or exactly one record if `multiple` is false).
+            * If not provided, the default button is `!Select` (shown and returned as `Select`, disabled until at least one record is selected).
             * To make a button required (disabled until a valid selection is made), prefix its label with `!`, for example, `"!OK"`. This `!` character is a directive and will not be displayed on the UI button itself, nor will it be part of the `resultButton` value returned.
 
 **Returns:**
@@ -363,7 +365,8 @@ The method accepts either a simple array of records or a `SelectRecordData` obje
 
 * **Inline Interaction**: This component is rendered directly within the "Script UI" panel and is not a separate modal pop-up window. It remains active until a button is pressed.
 * **No Implicit Dismissal**: There is no built-in dismiss action or `Escape` key handling. To provide a "Cancel" option, you must explicitly include a "Cancel" button in the `buttons` array (without the `!` prefix so it can be clicked without any selection).
-* **Default Button**: If no `buttons` array is explicitly provided, the dialog will show a single "Proceed" button. This default "Proceed" button behaves as `!Proceed`, meaning it will be disabled until the user makes a selection.
+* **Default Button**: If no `buttons` array is provided, the dialog shows `Select`. It behaves as `!Select`, so it is disabled until at least one record is selected. The `!` is not shown or returned.
+* **Search and column filters**: The header search filters the displayed rows and highlights matching text. Column filters are separate controls in the column headers.
 * **Selection Mechanism**:
     * In single-selection mode (`multiple: false`), the user can click on any row to select it, and the selected row will be highlighted.
     * In multiple-selection mode (`multiple: true`), an additional column with a checkbox will be added as the first column. Users select multiple records by clicking on the checkboxes.
@@ -518,7 +521,7 @@ For comprehensive examples demonstrating the usage of `ui.inline.textInput()`, i
 
 #### `ui.inline.dateInput(params?: UiText | DateInputData)` <a id="uiinlinedateinput"></a>
 
-The `ui.inline.dateInput()` method displays a compact, inline interactive component within the "Script UI" panel that allows the user to select a date. It functions similarly to `ui.dialog.dateInput()` but is designed for a more minimalist, horizontal presentation. It renders a message/title, followed by an input field that triggers a popup calendar for date selection, and then action buttons. Script execution pauses until the user selects a date and confirms by clicking a button.
+The `ui.inline.dateInput()` method displays a compact, inline interactive component within the "Script UI" panel that allows the user to select a date. It functions similarly to `ui.dialog.dateInput()` but is designed for a more minimalist, horizontal presentation. It renders a message/title, the browser's native `<input type="date">` field and its picker, followed by action buttons. The native picker works inside VS Code webviews. Script execution pauses until the user selects a date and confirms by clicking a button.
 
 This method is ideal for compactly gathering date input directly within the script's output stream, maintaining a streamlined visual flow.
 
@@ -531,7 +534,9 @@ This method is ideal for compactly gathering date input directly within the scri
         * `buttons?: UiText[]`: Optional. An array of strings or `UiText` objects to be displayed as action buttons.
             * If not provided, the default button is `!Proceed`.
             * To make a button required (disabled until a date is selected), prefix its label with `!`, for example, `"!OK"`. This `!` character is a directive and will not be displayed on the UI button itself, nor will it be part of the `resultButton` value returned.
-        * `result?: Date`: Optional. An initial `Date` object to pre-select in the calendar.
+        * `result?: Date`: Optional. An initial `Date` object to pre-select in the date field.
+
+The date field displays the preset as a local calendar date. The reply remains a JavaScript `Date`; selecting a date returns local midnight for that date, preserving the existing API semantics.
 
 **Returns:**
 
@@ -542,7 +547,7 @@ This method is ideal for compactly gathering date input directly within the scri
 
 **Behavior Notes:**
 
-* **Inline Rendering**: This component is rendered directly within the "Script UI" panel as a compact, non-bordered element. It displays the title, date input field (which shows a popup calendar on interaction), and buttons on a single line, wrapping content if necessary using flexbox styles.
+* **Inline Rendering**: This component is rendered directly within the "Script UI" panel as a compact, non-bordered element. It displays the title, native date field and buttons on a single line, wrapping content if necessary using flexbox styles. The field's native picker opens inside the VS Code webview.
 * **No Implicit Dismissal**: There is no built-in dismiss action or `Escape` key handling. To provide a "Cancel" option, you must explicitly include a "Cancel" button in the `buttons` array (without the `!` prefix so it can be clicked without a date selection).
 * **Default Button**: If no `buttons` array is explicitly provided, the dialog will show a single "Proceed" button. This default "Proceed" button behaves as `!Proceed`, meaning it will be disabled until the user selects a date.
 
@@ -973,7 +978,7 @@ It provides the same styling capabilities as the `StyledLogCommand` (which exten
 
 #### `StyledTextColor`
 
-`StyledTextColor` is a type used to define color values for styling text within the Script UI. It provides strong type-checking and Intellisense for color properties used in methods like `.color()` and `.background()`. Essentially, it corresponds to the `CSSProperties['color']` type, compatible with web view rendering powered by React.
+`StyledTextColor` accepts CSS named colors and CSS color strings such as hexadecimal, `rgb()`, `rgba()`, `hsl()` and `hsla()` values. It is used by `.color()`, `.background()` and `.border()` to style text in the Script UI.
 
 This type accepts:
 * **Named CSS Colors**: Standard named colors that web browsers understand (e.g., `"red"`, `"blueviolet"`, `"lightseagreen"`).

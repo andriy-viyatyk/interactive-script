@@ -1,4 +1,4 @@
-import { WebViewInput } from "../../shared/types";
+import type { WebViewInput } from "../../shared/types";
 
 declare global {
     interface InitialDocument {
@@ -8,8 +8,6 @@ declare global {
     interface Window {
         appInput?: WebViewInput;
         initialDocument?: InitialDocument;
-        sendDebugMessage: (message: any) => void;
-        isDebug: boolean;
         vscode: {
             postMessage: (message: any) => void;
             setState: (state: any) => void;

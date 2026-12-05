@@ -21,7 +21,7 @@ function isUnitlessStyle(property: string): boolean {
     return unitlessStyles.has(normalized);
 }
 
-function applyStyles(element: HTMLElement, styles: Styles): void {
+export function applyUiStyles(element: HTMLElement, styles: Styles): void {
     for (const [property, value] of Object.entries(styles)) {
         const cssName = styleName(property);
         const custom = property.startsWith("--");
@@ -34,9 +34,10 @@ function applyStyles(element: HTMLElement, styles: Styles): void {
 export function renderUiText(uiText?: UiText): HTMLSpanElement {
     const root = document.createElement("span");
     root.className = "ui-text";
-    if (uiText === undefined || uiText === "") return root;
-    if (typeof uiText === "string") {
-        root.appendChild(document.createTextNode(uiText));
+    // Python and PowerShell send unset fields as null; scripts may send a number: never iterate a non-array.
+    if (uiText === undefined || uiText === null || uiText === "") return root;
+    if (!Array.isArray(uiText)) {
+        root.appendChild(document.createTextNode(String(uiText)));
         return root;
     }
     for (const block of uiText) {
@@ -44,7 +45,7 @@ export function renderUiText(uiText?: UiText): HTMLSpanElement {
         else {
             const span = document.createElement("span");
             span.className = "inner-span";
-            if (block.styles && typeof block.styles === "object") applyStyles(span, block.styles);
+            if (block.styles && typeof block.styles === "object") applyUiStyles(span, block.styles);
             span.appendChild(document.createTextNode(block.text));
             root.appendChild(span);
         }

@@ -14,7 +14,7 @@ import { TextField } from "../../ui/text-field";
 import { View } from "../../ui/view";
 import { GridEditorModel, type GridEditorPort, type GridEditorSnapshot } from "./GridEditorModel";
 import { EditColumnsView } from "./EditColumnsView";
-import { installGridClipboard } from "./grid-clipboard";
+import { installGridClipboard } from "../../grid-clipboard";
 import { copyFormatted } from "./formatted-copy";
 import "./grid-editor.css";
 

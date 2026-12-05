@@ -1,0 +1,11 @@
+.kit-date-field {
+  color: var(--p-text);
+  background: var(--p-bg);
+  border: 1px solid var(--p-border);
+  border-radius: var(--p-radius-sm);
+  min-height: var(--p-size-control-md);
+  padding: 0 var(--p-space-md);
+  font: inherit;
+}
+.kit-date-field:focus-visible { outline: 1px solid var(--p-accent-hover); outline-offset: 1px; }
+.kit-date-field:disabled { opacity: .65; }

@@ -9,13 +9,11 @@ Overview of active and planned epics and tasks.
 
 ## Active
 
-*(none)*
+*(none: the roadmap is complete; EPIC-009 moved to [epics/completed.md](epics/completed.md))*
 
 ## Planned
 
-Roadmap phases, not yet split into epics and tasks:
-
-- [ ] [Phase 8 — Script UI output view, framework-free](roadmap.md#phase-8--script-ui-output-view-framework-free-migration-steps-56)
+*(none: phase 8 is the last roadmap phase)*
 
 ---
 

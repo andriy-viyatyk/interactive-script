@@ -100,6 +100,22 @@ body.vscode-high-contrast-light {
   --p-grid-selection-border: var(--vscode-contrastActiveBorder, var(--p-accent));
 }
 
+/* Native controls (the date field and its picker popup, scrollbars) follow color-scheme. The picker popup takes the
+   root element's scheme, so set it on <html> as well as on the body that carries VS Code's theme class. */
+html:has(> body.vscode-dark),
+html:has(> body.vscode-high-contrast),
+body.vscode-dark,
+body.vscode-high-contrast {
+  color-scheme: dark;
+}
+
+html:has(> body.vscode-light),
+html:has(> body.vscode-high-contrast-light),
+body.vscode-light,
+body.vscode-high-contrast-light {
+  color-scheme: light;
+}
+
 body.vscode-high-contrast [data-type="render-grid"].avg-grid,
 body.vscode-high-contrast-light [data-type="render-grid"].avg-grid {
   --avg-selection-border: var(--vscode-contrastActiveBorder, var(--p-accent));

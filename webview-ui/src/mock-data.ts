@@ -1,9 +1,11 @@
-import { WebViewInput } from "../../shared/types";
-import { ViewMessage } from "../../shared/ViewMessage";
-import { parseJson } from "./common/utils/utils";
-
-function sendDebugMessage(message: ViewMessage<any>) {
-    window.postMessage(message, "*");
+import type { WebViewInput } from "../../shared/types";
+function parseJson<T = any>(jsonString: string): T | undefined {
+    try {
+        return JSON.parse(jsonString) as T;
+    } catch (error) {
+        console.error("Failed to parse JSON:", error);
+        return undefined;
+    }
 }
 
 export async function mockData() {
@@ -17,7 +19,7 @@ export async function mockData() {
 
         // mock input data
         const appInput: WebViewInput = {
-            viewType: "grid", // "grid" | "output" | "json"
+            viewType: "grid",
             gridInput: {
                 jsonData: jsonData?.slice(0, 10),
                 gridColumns: jsonData ? [
@@ -31,7 +33,7 @@ export async function mockData() {
                 csvData: !jsonData && data ? data : undefined,
                 gridTitle: [
                     "Test ",
-                    { text: "Grid", styles: { color: "pink" } },
+                    { text: "Grid" },
                 ],
             },
             outputInput: {
@@ -41,8 +43,6 @@ export async function mockData() {
             },
         };
         window.appInput = appInput;
-        window.sendDebugMessage = sendDebugMessage;
-        window.isDebug = true;
         window.vscode = {
             postMessage: (message: any) => {
                 console.log("Message sent to VSCode:", message);

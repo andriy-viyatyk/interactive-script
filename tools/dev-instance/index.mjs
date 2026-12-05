@@ -15,11 +15,12 @@ const usage = `Usage: node tools/dev-instance/index.mjs <command> [options]
   status
   screenshot [out.png] [--clip x,y,w,h]
   eval [--list] [--target <url-substring>] '<js>'
+  eval --target <url-substring> --cdp <Input.insertText|Input.dispatchKeyEvent> --params '<JSON object>'
   logs [--tail N] [--since <ISO|minutes>] [--all] [--console]
   open <file> [--timeout <seconds>]
   run <file> [--separate] [--timeout <seconds>]
   panel [--separate <file>] [--tail <N>] [--json] [--timeout <seconds>]
-  answer --button <label> [--text <text>] [--check <label>=<on|off>]... [--radio <label>] [--record <cell-text>] [--separate <file>] [--timeout <seconds>]
+  answer --button <label> [--text <text> | --check <label>=<on|off>... | --radio <label> | --date <YYYY-MM-DD> | --select <label> | --record <cell-text>] [--separate <file>] [--timeout <seconds>]
   script-stop [--separate <file>] [--timeout <seconds>]
   exthost-eval '<js>' [--json] [--timeout <seconds>]
   palette <command> | key <Key> [ctrl,shift] | click <x> <y> | rclick <x> <y> | type <text> | notifications
