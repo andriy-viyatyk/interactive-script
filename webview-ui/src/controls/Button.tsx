@@ -1,6 +1,5 @@
 import React, { forwardRef, ReactNode, Ref, useMemo } from 'react';
 import clsx from 'clsx';
-import { v4 as uuidv4 } from 'uuid';
 import styled from '@emotion/styled';
 
 import { Tooltip } from './Tooltip';
@@ -123,7 +122,7 @@ export const Button = forwardRef(function ButtonComponent(props: Readonly<Button
         showLoading,
         ...other
     } = props;
-    const id = useMemo(() => uuidv4(), []);
+    const id = useMemo(() => crypto.randomUUID(), []);
     const [loading, setLoading] = React.useState(false);
 
     const onClickProxy = useMemo(() => {

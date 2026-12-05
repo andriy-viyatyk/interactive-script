@@ -58,9 +58,7 @@ export type TDisplayFormat =
     | 'text'
     | 'date'
     | 'dateTime'
-    | 'phone'
-    | `date:${string}`
-    | `utcToLocal:${string}`;
+    | 'phone';
 export type TAlignment = 'left' | 'center' | 'right';
 export type TFilterType = 'options';
 

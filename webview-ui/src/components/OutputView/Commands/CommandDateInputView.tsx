@@ -1,7 +1,4 @@
 import styled from "@emotion/styled";
-// import DatePicker from "react-datepicker";
-// import "react-datepicker/dist/react-datepicker.css";
-
 import { DateInputCommand } from "../../../../../shared/commands/input-date";
 import { ViewMessage } from "../../../../../shared/ViewMessage";
 import { OutputDialog } from "../OutputDialog/OutputDialog";

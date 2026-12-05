@@ -2,6 +2,34 @@
 
 Completed epics, newest first.
 
+## EPIC-006 — [Webview foundation (roadmap phase 5)](EPIC-006.md)
+
+**Completed 2026-12-05.** Planned and implemented by Codex (plans on Terra, implementation on Luna); led, reviewed and
+verified by Claude. No version bumps, no release, nothing pushed.
+
+- [x] [US-021: av-grid dependency and `theme.css`](../tasks/US-021-av-grid-theme/README.md) — `av-grid` 2.14.1;
+  `webview-ui/src/theme.css` with the `--p-*` token table per theme kind (`:root` default, light family after dark for
+  high-contrast light), `--p-info`, editor-font tokens, high-contrast focus outline and grid selection border;
+  `theme/color.ts` reads the tokens, which fixes B13 (Light+ header and borders).
+- [x] [US-022: `grid-data.ts`: one content pipeline and one column inference](../tasks/US-022-grid-data/README.md) —
+  `parse` / `serialize`, strict-quote check over av-grid's CSV reader, unique headers, id allocator, one column
+  inference for the grid editor and the three Script UI grids (B15, B16, B20), helpers for two av-grid gaps;
+  `csv-parse` / `csv-stringify` removed; `02-csv.ts`, `04-grid-model.ts` ported, `07-grid-data.ts` added to CI;
+  `answer --record` in `tools/dev-instance` fixed.
+- [x] [US-023: Dead dependencies and dead code](../tasks/US-023-dead-dependencies/README.md) — `moment`, `tinycolor2`,
+  `uuid` gone; "Copy formatted" HTML by an escaped string template (`<td>` data cells), no `react-dom/server`; R8 dead
+  code removed. Grid editor load 224.9 → 154.1 KB gzipped.
+- [x] [US-024: Vanilla kit and entry dispatcher](../tasks/US-024-vanilla-kit/README.md) — `webview-ui/src/ui/` (View,
+  `h`, 34 icons, `renderUiText`, Button/IconButton, TextField, TextArea, Checkbox, Radio, ComboSelect, Menu, Popover,
+  spinner; dev-only gallery); vanilla `main.ts` with a per-view dispatch table that lazy-loads `react-root.tsx`; entry
+  112.7 → 5.1 KB gzipped; `06-bundle-sizes.mjs` labels views `react` / `vanilla`.
+
+Verified with every `ci.yml` step locally, the headless webview repros, and the isolated test instance (`epic6`): the
+grid editor on JSON and CSV fixtures (edit, add, delete, undo, CSV options, outside changes, errors), the graph view,
+the JS, Python and PowerShell demos, select-record and grid-input dialogs, copy menus (text and HTML), focus restore,
+in Default Dark Modern, Default Light+ and Default High Contrast; the kit gallery in dark, light and high contrast.
+Left open: the epic's "Found, not in scope".
+
 ## EPIC-005 — [Agent and board access (roadmap phase 9)](EPIC-005.md)
 
 **Completed 2026-12-05.** Planned and implemented by Codex (plans on Terra, implementation on Luna); led, reviewed and

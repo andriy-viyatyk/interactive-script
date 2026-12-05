@@ -5,8 +5,9 @@ import { resolveState } from "../../common/utils/utils";
 import { TGlobalState } from "../../common/classes/state";
 import { TOnGetFilterOptions } from "../../controls/AVGrid/filters/useFilters";
 import { UiText, ViewMessage } from "../../../../shared/ViewMessage";
-import { getRowKey, idColumnKey, removeIdColumn, parseEditorContent, serializeEditorInitialJson } from "../useGridData";
-import { defaultCompare, filterRows, rowsToCsvText } from "../../controls/AVGrid/avGridUtils";
+import { getRowKey, serializeEditorInitialJson, parse, serialize, assignRowIds } from "../../grid-data";
+import type { GridDataColumn } from "../../grid-data";
+import { defaultCompare, filterRows } from "../../controls/AVGrid/avGridUtils";
 import { AVGridModel } from "../../controls/AVGrid/model/AVGridModel";
 import {
     gridEditorChangedCommand,
@@ -34,7 +35,7 @@ type GridViewState = typeof defaultGridViewState;
 class GridViewModel extends TModel<GridViewState> {
     gridRef: AVGridModel<any> | undefined = undefined;
     maxRowId = 0;
-    currentContent = "";
+    lastContent = "";
     initialized = false;
     private gridColumns: GridColumn[] | undefined;
     private gridTitle: UiText = "";
@@ -92,17 +93,22 @@ class GridViewModel extends TModel<GridViewState> {
         const { isCsv, withColumns, delimiter } = this.state.get();
         const live = this.liveColumns();
         try {
-            const data = parseEditorContent(!isCsv && this.currentContent === "" ? "[]" : this.currentContent, isCsv, withColumns, delimiter, this.gridColumns);
-            const rows = data.rows.map((row) => ({ ...row, [idColumnKey]: String(this.maxRowId++) }));
+            const data = parse(this.lastContent, isCsv ? "csv" : "json", { withColumns, delimiter, columns: this.gridColumns, allRows: true });
+            const assigned = assignRowIds(data.rows, this.maxRowId);
+            const rows = assigned.rows;
+            this.maxRowId = assigned.nextId;
             const mergedColumns = this.mergeColumns(data.columns, live, isCsv);
-            const schemaChanged = live.map((column) => String(column.key)).join("\0") !== mergedColumns.map((column) => String(column.key)).join("\0");
+            const schemaChanged = JSON.stringify(live.map((column) => String(column.key))) !== JSON.stringify(mergedColumns.map((column) => String(column.key)));
             this.state.update((s) => {
                 s.rows = rows;
                 s.columns = mergedColumns;
                 s.error = "";
                 s.focus = undefined;
-                if (schemaChanged) s.filters = [];
+                if (schemaChanged) {
+                    s.filters = [];
+                }
             });
+            if (schemaChanged) this.gridRef?.state.update((s) => { s.sortColumn = undefined; });
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             const formatted = isCsv && !message.startsWith("CSV parse error:")
@@ -121,12 +127,12 @@ class GridViewModel extends TModel<GridViewState> {
             this.gridTitle = input?.gridTitle ?? "";
             this.state.update((s) => { s.isCsv = isCsv; s.title = this.gridTitle; });
             if (initialDocument) {
-                this.currentContent = initialDocument.content;
+                this.lastContent = initialDocument.content;
             } else if (isCsv) {
-                this.currentContent = input?.csvData ?? "";
+                this.lastContent = input?.csvData ?? "";
             } else if (input?.jsonData !== undefined) {
                 try {
-                    this.currentContent = serializeEditorInitialJson(input.jsonData);
+                    this.lastContent = serializeEditorInitialJson(input.jsonData);
                 } catch (error) {
                     this.initialized = true;
                     this.state.update((s) => { s.error = error instanceof Error ? error.message : "JSON parse error"; });
@@ -144,8 +150,8 @@ class GridViewModel extends TModel<GridViewState> {
 
     updateGridDataFromContent = (content?: string) => {
         if (typeof content !== "string") return;
-        if (content === this.currentContent) return;
-        this.currentContent = content;
+        if (content === this.lastContent) return;
+        this.lastContent = content;
         this.parseCurrentContent();
     };
 
@@ -178,7 +184,9 @@ class GridViewModel extends TModel<GridViewState> {
     };
     onAddRows = (count: number, insertIndex?: number) => {
         if (this.blocked() || (this.state.get().isCsv && !this.state.get().columns.length)) return [];
-        const newRows = Array.from({ length: count }, () => ({ [idColumnKey]: String(this.maxRowId++) }));
+        const assigned = assignRowIds(Array.from({ length: count }, () => ({})), this.maxRowId);
+        this.maxRowId = assigned.nextId;
+        const newRows = assigned.rows;
         this.state.update((s) => { if (insertIndex !== undefined) s.rows.splice(insertIndex, 0, ...newRows); else s.rows.push(...newRows); });
         return newRows;
     };
@@ -189,15 +197,15 @@ class GridViewModel extends TModel<GridViewState> {
 
     private getCsvContent = (delimiter: string, withColumns: boolean) => {
         const { rows, columns } = this.state.get();
-        return rowsToCsvText(rows, columns, withColumns, delimiter);
+        return serialize(rows, columns as GridDataColumn[], "csv", { withColumns, delimiter });
     };
-    private getJsonContent = () => JSON.stringify(removeIdColumn(this.state.get().rows), null, 4);
+    private getJsonContent = () => serialize(this.state.get().rows, this.state.get().columns as GridDataColumn[], "json", { withColumns: false, delimiter: "," });
     onDataChanged = () => {
         if (this.blocked()) return;
         const state = this.state.get();
         const content = state.isCsv ? this.getCsvContent(state.delimiter, state.withColumns) : this.getJsonContent();
         if (content === undefined || (state.isCsv && !state.columns.length)) return;
-        this.currentContent = content;
+        this.lastContent = content;
         this.sendMessage(gridEditorChangedCommand({ content }));
     };
     onUpdateRows = (updateFunc: (rows: any[]) => any[]) => {

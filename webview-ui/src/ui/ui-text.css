@@ -1,0 +1,8 @@
+.ui-text {
+    display: contents;
+    white-space: pre-wrap;
+}
+
+.ui-text .inner-span {
+    display: inline-block;
+}

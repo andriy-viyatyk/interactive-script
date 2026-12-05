@@ -7,7 +7,6 @@ import {
 } from "../../../../../shared/ViewMessage";
 import { CheckIcon } from "../../../theme/icons";
 import { UiTextView } from "../UiTextView";
-import { useMemo } from "react";
 import clsx from "clsx";
 import color from "../../../theme/color";
 
@@ -46,59 +45,57 @@ interface OutputDialogButtonsProps {
     inline?: boolean;
 }
 
-function useButtons(btns: UiText[] | undefined, defaultButtons: string[]) {
-    return useMemo(() => {
-        let buttons = btns || [];
-        if (buttons.length === 0) {
-            buttons = defaultButtons;
-        }
-        return buttons.map((button) => {
-            let required = false;
-            let newButton: UiText;
-            if (typeof button === "string") {
-                if (button.startsWith("!")) {
+function getButtons(btns: UiText[] | undefined, defaultButtons: string[]) {
+    let buttons = btns || [];
+    if (buttons.length === 0) {
+        buttons = defaultButtons;
+    }
+    return buttons.map((button) => {
+        let required = false;
+        let newButton: UiText;
+        if (typeof button === "string") {
+            if (button.startsWith("!")) {
+                required = true;
+                newButton = button.substring(1);
+            } else {
+                newButton = button;
+            }
+        } else if (Array.isArray(button)) {
+            const firstBlock = button[0];
+            if (typeof firstBlock === "string") {
+                if (firstBlock.startsWith("!")) {
                     required = true;
-                    newButton = button.substring(1);
+                    newButton = [
+                        firstBlock.substring(1),
+                        ...button.slice(1),
+                    ];
                 } else {
                     newButton = button;
                 }
-            } else if (Array.isArray(button)) {
-                const firstBlock = button[0];
-                if (typeof firstBlock === "string") {
-                    if (firstBlock.startsWith("!")) {
-                        required = true;
-                        newButton = [
-                            firstBlock.substring(1),
-                            ...button.slice(1),
-                        ];
-                    } else {
-                        newButton = button;
-                    }
-                } else if (
-                    typeof firstBlock === "object" &&
-                    firstBlock !== null &&
-                    "text" in firstBlock
-                ) {
-                    if (firstBlock.text.startsWith("!")) {
-                        required = true;
-                        const updatedFirstBlock: TextWithStyle = {
-                            ...firstBlock,
-                            text: firstBlock.text.substring(1),
-                        };
-                        newButton = [updatedFirstBlock, ...button.slice(1)];
-                    } else {
-                        newButton = button;
-                    }
+            } else if (
+                typeof firstBlock === "object" &&
+                firstBlock !== null &&
+                "text" in firstBlock
+            ) {
+                if (firstBlock.text.startsWith("!")) {
+                    required = true;
+                    const updatedFirstBlock: TextWithStyle = {
+                        ...firstBlock,
+                        text: firstBlock.text.substring(1),
+                    };
+                    newButton = [updatedFirstBlock, ...button.slice(1)];
                 } else {
                     newButton = button;
                 }
             } else {
                 newButton = button;
             }
+        } else {
+            newButton = button;
+        }
 
-            return { button: newButton, required };
-        });
-    }, [btns, defaultButtons]);
+        return { button: newButton, required };
+    });
 }
 
 export function OutputDialogButtons({
@@ -112,7 +109,7 @@ export function OutputDialogButtons({
     requiredHint,
     inline,
 }: Readonly<OutputDialogButtonsProps>) {
-    const buttons = useButtons(propsButtons, defaultButtons);
+    const buttons = getButtons(propsButtons, defaultButtons);
 
     const buttonsElements = buttons.map((button, index) => (
         <Button

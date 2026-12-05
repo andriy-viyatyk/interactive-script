@@ -36,7 +36,14 @@ src/                 extension host: code-runner/ (processLaunch.ts: how each la
                      callAdapter.ts owns input, trust and the agentAccess setting; panelMirror.ts records the panel)
 shared/              protocol: command types used by the host, the webview and the JS library
 shared_internal/     host ↔ webview messages for the grid editor
-webview-ui/          the webview (React today; see the roadmap), builds into ../media
+webview-ui/          the webview, builds into ../media. src/main.ts is the framework-free entry: it reads appInput,
+                     receives the grid document and dispatches per view type (one table entry each); the grid,
+                     graph and Script UI views are still React, loaded with src/react-root.tsx until phases 6-8
+                     convert them. src/ui/ is the vanilla kit (View, h, icons, controls on av-grid; a dev-only
+                     gallery at `npm start` + ?gallery=1&theme=dark|light|high-contrast). src/theme.css maps VS Code
+                     theme variables to av-grid's --p-* tokens (the only place with fallback color values).
+                     src/grid-data.ts is the one grid content pipeline and column inference (parse/serialize,
+                     CSV via av-grid, ids, av-grid workaround helpers)
 interactive-script-js/, interactive-script-py/, powershell_demo/   client libraries
 demo/, python_demo/, powershell_demo/   demo scripts, one per command
 documentation/       user documentation
@@ -55,6 +62,8 @@ npm start                          # watch tsc output
 npm run watch:bundle               # rebuild the bundle as source changes (use with npm start)
 cd webview-ui && npm run build     # webview → media/ (tsc -b + vite build)
 cd webview-ui && npm run lint      # eslint for the webview
+node tools/repro-webview/06-bundle-sizes.mjs   # per-view load size of the built webview (after the build)
+node tools/repro-webview/run.mjs 07-grid-data.ts   # headless grid-data round trip over the fixtures (also 02, 04)
 npm run build                      # package the VSIX (@vscode/vsce, without dependency discovery)
 npx vsce ls --no-dependencies     # inspect the files selected for the VSIX
 ```
@@ -219,4 +228,5 @@ publishes. Publishing is restricted to the package-tag and Python manual-dispatc
   shell command line from a file name.
 - **Webview direction:** new webview code follows the roadmap target (framework-free TypeScript, av-grid, static CSS
   with VS Code theme variables). Do not add new React components or React-only dependencies.
-- **No hardcoded colors** in the webview: use VS Code theme variables (`--vscode-*`) or the theme layer.
+- **No hardcoded colors** in the webview: use the `--p-*` tokens from `webview-ui/src/theme.css` (or `--vscode-*`).
+  New webview code imports `av-grid` by named exports only (it tree-shakes; the whole grid is about 66 KB gzipped).

@@ -1,8 +1,6 @@
-import moment from "moment";
-
 import { isNullOrUndefined } from "../../common/utils/utils";
 import { Column, TDisplayFormat, TFilter, TOptionsFilter } from "./avGridTypes";
-import { recordsToCsv } from "../../common/utils/csvUtils";
+import { recordsToCsv } from "av-grid";
 import { memorize } from "../../common/utils/memorize";
 
 export const defaultCompare = memorize(
@@ -80,16 +78,6 @@ export function formatDispayValue(
             break;
     }
 
-    if (format.startsWith("date:")) {
-        const formatStr = format.substring(5);
-        return moment(value).format(formatStr);
-    }
-
-    if (format.startsWith("utcToLocal:")) {
-        const formatStr = format.substring(11);
-        return moment.utc(value).local().format(formatStr);
-    }
-
     return "";
 }
 
@@ -104,20 +92,7 @@ function filtersMatch<R>(row: R, filters?: TFilter[]) {
                 case "options": {
                     const optFilter = filter as TOptionsFilter;
                     if (optFilter.value?.length) {
-                        if (rowValue instanceof Date) {
-                            if (
-                                !optFilter.value.find((o) =>
-                                    o instanceof Date
-                                        ? o.getTime() ===
-                                          (rowValue as Date).getTime()
-                                        : o.value === rowValue
-                                )
-                            ) {
-                                match = false;
-                            }
-                        } else if (
-                            !optFilter.value.find((o) => o.value === rowValue)
-                        ) {
+                        if (!optFilter.value.find((o) => o.value === rowValue)) {
                             match = false;
                         }
                     }
@@ -215,7 +190,7 @@ export function rowsToCsvText(
     const records = [...rows.map((row) => processRow(row))];
     const columnKeys = columns.map((c) => String(c.key));
 
-    const delimiter = tabDelimeter === true ? "\t" : tabDelimeter;
+    const delimiter = tabDelimeter === true ? "\t" : tabDelimeter || ",";
 
     return recordsToCsv(records, columnKeys, {
         header: withHeaders,

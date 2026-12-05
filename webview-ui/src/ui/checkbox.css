@@ -1,0 +1,4 @@
+.kit-choice { display: inline-flex; align-items: center; gap: 6px; color: var(--p-text); cursor: pointer; }
+.kit-choice input { accent-color: var(--p-accent); }
+.kit-choice input:focus-visible { outline: 2px solid var(--vscode-contrastActiveBorder); outline-offset: 2px; }
+.kit-choice input:disabled { cursor: default; }

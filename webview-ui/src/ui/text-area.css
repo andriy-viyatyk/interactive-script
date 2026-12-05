@@ -1,0 +1,5 @@
+.kit-text-area {
+    display: block; box-sizing: border-box; width: 100%; min-height: 2em; resize: none; overflow: hidden;
+    color: var(--p-text); background: var(--p-bg); border: 1px solid var(--p-border); border-radius: 2px; padding: 4px 6px;
+}
+.kit-text-area:focus-visible { outline: 2px solid var(--vscode-contrastActiveBorder); outline-offset: 1px; }

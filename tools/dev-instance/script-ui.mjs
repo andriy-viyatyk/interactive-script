@@ -176,8 +176,15 @@ async function prepareDialog(config) {
   // Every dialog (buttons, confirm, text, checkboxes, radio, select-record, grid input) renders its answer buttons in
   // `.dialog-buttons` (CommandButtonsView, OutputDialogButtons); answered dialogs keep them, disabled. Grid output and
   // log rows have none, so they are never mistaken for a dialog. A text dialog's submit stays disabled until text is
-  // entered, so an editable text field also marks an open dialog.
-  const activeDialog = [...items].reverse().find(item => item.querySelector([
+  // entered, so an editable text field also marks an open dialog. A select-record dialog's required button stays
+  // disabled until a record is selected; an answered dialog marks its pressed button with a check icon, so a dialog
+  // grid whose buttons carry no check icon is still open.
+  const isOpenGridDialog = item => Boolean(
+    item.querySelector('.dialog-buttons') &&
+    item.querySelector('.command-grid-view') &&
+    !item.querySelector('.dialog-buttons button svg'),
+  );
+  const activeDialog = [...items].reverse().find(item => isOpenGridDialog(item) || item.querySelector([
     '.dialog-buttons button:enabled',
     '.command-text-input [contenteditable]:not([contenteditable="false"])',
     '.command-text-input input:enabled',
@@ -245,7 +252,7 @@ async function prepareDialog(config) {
     }
   }
 
-  if (config.record !== undefined) selectRecord(activeDialog, config.record);
+  if (config.record !== undefined) await selectRecord(activeDialog, config.record);
 
   const submitButton = findUniqueLabel(
     [...activeDialog.querySelectorAll('.dialog-buttons button:enabled')],
@@ -294,9 +301,12 @@ async function prepareDialog(config) {
       );
       if (!cell) throw new Error('record row could not be brought into view');
 
-      const selectButton = grid.querySelector(
-        `.data-cell[data-row="${target.row}"][data-col="0"] button`,
-      );
+      // The multiple-selection checkbox column renders its own cells without data-row/data-col, in a container offset
+      // by the header row; match it by on-screen row position instead.
+      const rowTop = cell.getBoundingClientRect().top;
+      const selectButton = grid.querySelector(`.data-cell[data-row="${target.row}"][data-col="0"] button`) ??
+        [...grid.querySelectorAll('.data-cell:not([data-col]) button')]
+          .find(button => Math.abs(button.closest('.data-cell').getBoundingClientRect().top - rowTop) < 2);
       if (selectButton) selectButton.click();
       else cell.click();
       await new Promise(resolve => setTimeout(resolve, 50));

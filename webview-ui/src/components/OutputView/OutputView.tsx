@@ -6,7 +6,6 @@ import color from "../../theme/color";
 import { ViewMessage } from "../../../../shared/ViewMessage";
 import { TestConsole } from "./TestConsole";
 import { OutputItemList } from "./OutputItemList";
-import { v4 } from "uuid";
 import { GlobalRoot } from "../GlobalRoot";
 import commands from "../../../../shared/commands";
 import { isGridEditorCommand } from "../../../../shared_internal/grid-editor-commands";
@@ -74,10 +73,6 @@ export class OutputViewModel extends TModel<OutputViewState> {
                 return;
             }
 
-            if (isGridEditorCommand(message)) {
-                return;
-            }
-
             switch (message.command) {
                 case "ping":
                     this.replayMessage(message);
@@ -120,7 +115,7 @@ export class OutputViewModel extends TModel<OutputViewState> {
         const replayMessage = { ...message, isResponse: true };
         if (!window.vscode) {
             this.putMessage({
-                commandId: v4(),
+                commandId: crypto.randomUUID(),
                 command: "log.error",
                 data: "Replay message failed: no vscode object",
             });

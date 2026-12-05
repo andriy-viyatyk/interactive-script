@@ -1,0 +1,4 @@
+.kit-spinner { display: inline-flex; color: var(--p-accent); }
+.kit-spinner > span { width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: kit-spin 0.8s linear infinite; }
+@keyframes kit-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .kit-spinner > span { animation: none; } }

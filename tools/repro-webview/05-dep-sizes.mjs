@@ -14,7 +14,7 @@ const entries = {
   "@floating-ui/react": `import { useFloating } from "@floating-ui/react"; console.log(useFloating);`,
   "react-error-boundary": `import { ErrorBoundary } from "react-error-boundary"; console.log(ErrorBoundary);`,
   "moment": `import moment from "moment"; console.log(moment);`,
-  "csv-parse + csv-stringify (browser sync)": `import { parse } from "csv-parse/browser/esm/sync"; import { stringify } from "csv-stringify/browser/esm/sync"; console.log(parse, stringify);`,
+  "av-grid CSV helpers": `import { csvToRecords, recordsToCsv } from "av-grid"; console.log(csvToRecords, recordsToCsv);`,
   "uuid v4": `import { v4 } from "uuid"; console.log(v4);`,
   "d3 (full namespace, as ForceGraphModel imports it)": `import * as d3 from "d3"; console.log(d3);`,
 };

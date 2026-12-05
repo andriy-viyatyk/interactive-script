@@ -81,12 +81,30 @@ clearPosts();
 m.editRow("age", m.state.get().rows[1]["#intrnl-id"], "7");
 m.onDataChanged();
 check("second CSV grid edit sends one post", posted.length === 1);
-check("CSV edits survive both option changes", m.currentContent.includes("Ann,99") && m.currentContent.includes("Bob,7"));
+check("CSV edits survive both option changes", m.lastContent.includes("Ann,99") && m.lastContent.includes("Bob,7"));
 setCsv("name,age,city\nAnn,99,Kyiv\nBob,7,Lviv\n");
 clearPosts();
 m.setDelimiter(";");
 m.setDelimiter(",");
 check("CSV outside edit and option changes send zero posts", posted.length === 0 && m.state.get().rows[0].city === "Kyiv" && m.state.get().rows[1].age === "7");
+
+console.log("\n== Schema changes clear filters, focus and sorting ==");
+const gridState: any = { sortColumn: { key: "age", direction: "asc" } };
+m.gridRef = {
+    state: {
+        get: () => ({ ...gridState, columns: m.state.get().columns }),
+        update: (update: (state: any) => void) => { update(gridState); if (!gridState.sortColumn) m.gridRef.data.rowCompare = undefined; },
+    },
+    data: { rowCompare: () => 0 },
+} as any;
+m.state.update((state: any) => {
+    state.filters = [{ columnKey: "age", columnName: "age", type: "options" }];
+    state.focus = { rowKey: m.state.get().rows[0]["#intrnl-id"], columnKey: "age", isDragging: false };
+});
+m.updateGridDataFromContent("name,age\nAnn,99\nBob,7\n");
+check("schema changes clear filters, focus and the grid sort key", m.state.get().filters.length === 0 && !m.state.get().focus && gridState.sortColumn === undefined);
+check("grid sort comparison is cleared with its sort key", m.gridRef.data.rowCompare === undefined);
+m.gridRef = undefined;
 
 console.log("\n== CSV parse errors retain rows and recover ==");
 const csvGoodRows = m.state.get().rows.length;

@@ -1,4 +1,4 @@
-import { csvToRecords } from "../../../common/utils/csvUtils";
+import { csvToRecords } from "av-grid";
 import { toClipboard } from "../../../common/utils/utils";
 import { Column } from "../avGridTypes";
 import { columnDisplayValue, rowsToCsvText } from "../avGridUtils";
@@ -52,7 +52,7 @@ export class CopyPasteModel<R> {
         if (selection && selection.rows.length && selection.columns.length) {
             const text = await navigator.clipboard.readText();
             if (text) {
-                let records = csvToRecords(text);
+                let records = csvToRecords(text, false, "\t");
                 if (!records.length && text?.length) {
                     records = [[text]];
                 }

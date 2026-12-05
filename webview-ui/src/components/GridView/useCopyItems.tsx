@@ -2,7 +2,7 @@ import { RefObject, useMemo } from "react";
 import { MenuItem } from "../../controls/PopupMenu";
 import { gridViewModel } from "./GridViewModel";
 import { toClipboard } from "../../common/utils/utils";
-import { recordsToCsv } from "../../common/utils/csvUtils";
+import { recordsToCsv } from "av-grid";
 import { recordsToClipboardFormatted } from "../../common/utils/formatedRecords";
 import { removeIdColumn } from "../useGridData";
 import { AVGridModel } from "../../controls/AVGrid/model/AVGridModel";

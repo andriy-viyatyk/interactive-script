@@ -1,0 +1,2 @@
+.kit-combo-select { box-sizing: border-box; color: var(--p-text); background: var(--p-bg); border: 1px solid var(--p-border); border-radius: 2px; padding: 4px 6px; }
+.kit-combo-select:focus-visible { outline: 2px solid var(--vscode-contrastActiveBorder); outline-offset: 1px; }

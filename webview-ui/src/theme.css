@@ -1,0 +1,140 @@
+:root {
+  --p-space-xs: 2px;
+  --p-space-sm: 4px;
+  --p-space-md: 8px;
+  --p-space-lg: 12px;
+  --p-space-xl: 16px;
+  --p-space-xxl: 24px;
+  --p-space-xxxl: 32px;
+  --p-gap-xs: 2px;
+  --p-gap-sm: 4px;
+  --p-gap-md: 6px;
+  --p-gap-lg: 8px;
+  --p-gap-xl: 12px;
+  --p-gap-xxl: 16px;
+  --p-radius-xs: 2px;
+  --p-radius-sm: 3px;
+  --p-radius-md: 4px;
+  --p-radius-lg: 6px;
+  --p-radius-xl: 8px;
+  --p-radius-full: 50%;
+  --p-size-icon-sm: 12px;
+  --p-size-icon-md: 16px;
+  --p-size-icon-lg: 20px;
+  --p-size-control-sm: 24px;
+  --p-size-control-md: 26px;
+  --p-size-control-lg: 32px;
+  --p-font-xs: 12px;
+  --p-font-sm: 12px;
+  --p-font-md: 13px;
+  --p-font-base: var(--vscode-editor-font-size, 14px);
+  --p-font-lg: 16px;
+  --p-font-xl: 20px;
+  --p-font-xxl: 24px;
+  --p-font-family: var(--vscode-editor-font-family, Consolas, 'Courier New', monospace);
+}
+
+:root,
+body.vscode-dark,
+body.vscode-high-contrast {
+  --p-bg: var(--vscode-editor-background, #1f1f1f);
+  --p-panel: var(--vscode-editorWidget-background, #313131);
+  --p-bg-dark: var(--vscode-sideBar-background, #181818);
+  --p-overlay: rgba(0, 0, 0, 0.6);
+  --p-hover: var(--vscode-list-hoverBackground, rgba(0, 0, 0, 0.8));
+  --p-tree-selection: var(--vscode-list-activeSelectionBackground, #04395e);
+  --p-border: var(--vscode-panel-border, var(--vscode-editorGroup-border, #3c3c3c));
+  --p-border-light: color-mix(in srgb, var(--vscode-panel-border, #3c3c3c) 60%, var(--vscode-editor-background, #1f1f1f));
+  --p-text: var(--vscode-editor-foreground, #cccccc);
+  --p-text-muted: var(--vscode-descriptionForeground, #969696);
+  --p-text-strong: color-mix(in srgb, var(--vscode-editor-foreground, #cccccc) 67%, #fff);
+  --p-accent: var(--vscode-button-background, #0078d4);
+  --p-accent-text: var(--vscode-button-foreground, #ffffff);
+  --p-accent-hover: var(--vscode-focusBorder, #007acc);
+  --p-selection-bg: var(--vscode-menu-selectionBackground, #0078d4);
+  --p-selection-text: var(--vscode-menu-selectionForeground, #ffffff);
+  --p-link: color-mix(in srgb, var(--vscode-textLink-foreground, #3794ff) 50%, var(--vscode-editor-foreground, #cccccc));
+  --p-error: var(--vscode-errorForeground, #f88070);
+  --p-success: var(--vscode-testing-iconPassed, #89d185);
+  --p-warning: var(--vscode-editorWarning-foreground, #cca700);
+  --p-scrollbar: transparent;
+  --p-scrollbar-thumb: var(--vscode-scrollbarSlider-background, rgba(121, 121, 121, 0.2));
+  --p-shadow: var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+  --p-graph-bg: #1f1f1f;
+  --p-graph-node-default: #00bfff;
+  --p-graph-node-highlight: #32cd32;
+  --p-graph-node-selected: #ffb6c1;
+  --p-graph-node-special: #b07ce8;
+  --p-graph-border-default: #00bfff;
+  --p-graph-border-highlight: #228b22;
+  --p-graph-border-selected: #fa8072;
+  --p-graph-border-special: #9055c8;
+  --p-graph-link-default: #778899;
+  --p-graph-link-selected: #ffb6c1;
+  --p-graph-label-bg: rgba(121, 121, 121, 0.2);
+  --p-graph-label-text: #cccccc;
+  --p-graph-group-border: #3a6ea5;
+  --p-info: var(--vscode-charts-blue, #3794ff);
+  --p-grid-selection-border: var(--p-accent-hover);
+}
+
+/* High contrast light also carries vscode-high-contrast; this later rule wins at equal specificity. */
+body.vscode-light,
+body.vscode-high-contrast-light {
+  --p-bg: var(--vscode-editor-background, #ffffff);
+  --p-panel: var(--vscode-editorWidget-background, #f3f3f3);
+  --p-bg-dark: var(--vscode-sideBar-background, #f8f8f8);
+  --p-overlay: rgba(255, 255, 255, 0.8);
+  --p-hover: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.9));
+  --p-tree-selection: var(--vscode-list-activeSelectionBackground, #005fb8);
+  --p-border: var(--vscode-panel-border, var(--vscode-editorGroup-border, #e5e5e5));
+  --p-border-light: color-mix(in srgb, var(--vscode-panel-border, #e5e5e5) 60%, var(--vscode-editor-background, #ffffff));
+  --p-text: var(--vscode-editor-foreground, #3b3b3b);
+  --p-text-muted: var(--vscode-descriptionForeground, #6e7681);
+  --p-text-strong: #000000;
+  --p-accent: var(--vscode-button-background, #005fb8);
+  --p-accent-text: var(--vscode-button-foreground, #ffffff);
+  --p-accent-hover: var(--vscode-focusBorder, #005fb8);
+  --p-selection-bg: var(--vscode-menu-selectionBackground, #005fb8);
+  --p-selection-text: var(--vscode-menu-selectionForeground, #ffffff);
+  --p-link: color-mix(in srgb, var(--vscode-textLink-foreground, #006ab1) 50%, var(--vscode-editor-foreground, #3b3b3b));
+  --p-error: var(--vscode-errorForeground, #cf222e);
+  --p-success: var(--vscode-testing-iconPassed, #1a7f37);
+  --p-warning: var(--vscode-editorWarning-foreground, #9a6700);
+  --p-scrollbar: transparent;
+  --p-scrollbar-thumb: var(--vscode-scrollbarSlider-background, rgba(100, 100, 100, 0.4));
+  --p-shadow: var(--vscode-widget-shadow, rgba(0, 0, 0, 0.16));
+  --p-graph-bg: #FFFFFF;
+  --p-graph-node-default: #0078d4;
+  --p-graph-node-highlight: #1A7F37;
+  --p-graph-node-selected: #CF222E;
+  --p-graph-node-special: #7c3aed;
+  --p-graph-border-default: #0078d4;
+  --p-graph-border-highlight: #1A7F37;
+  --p-graph-border-selected: #CF222E;
+  --p-graph-border-special: #6d28d9;
+  --p-graph-link-default: #C0C0C0;
+  --p-graph-link-selected: #CF222E;
+  --p-graph-label-bg: rgba(243, 243, 243, 0.85);
+  --p-graph-label-text: #3B3B3B;
+  --p-graph-group-border: #2a5a8a;
+  --p-info: var(--vscode-charts-blue, #1a85ff);
+  --p-grid-selection-border: var(--p-accent-hover);
+}
+
+body.vscode-high-contrast,
+body.vscode-high-contrast-light {
+  --p-text-strong: var(--p-text);
+  --p-grid-selection-border: var(--vscode-contrastActiveBorder, var(--p-accent));
+}
+
+body.vscode-high-contrast [data-type="render-grid"].avg-grid,
+body.vscode-high-contrast-light [data-type="render-grid"].avg-grid {
+  --avg-selection-border: var(--vscode-contrastActiveBorder, var(--p-accent));
+}
+
+body.vscode-high-contrast :focus-visible,
+body.vscode-high-contrast-light :focus-visible {
+  outline: 2px solid var(--vscode-contrastActiveBorder, var(--p-accent)) !important;
+  outline-offset: 2px;
+}

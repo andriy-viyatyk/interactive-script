@@ -113,6 +113,11 @@ Refactorings **F** and **G**:
 
 ## Phase 5 — Webview foundation (migration steps 1–2)
 
+**Done in [EPIC-006](epics/EPIC-006.md) (2026-12-05).** av-grid 2.14.1, `theme.css` (`--p-*` tokens, B13 fixed),
+`grid-data.ts` (R2/R9, used by the React grid editor and the three Script UI grids; B15, B16, B20 fixed), the dead
+dependencies gone (R3/R4/R8), the vanilla kit `webview-ui/src/ui/` and the vanilla entry `main.ts`. The entry fell from
+112.7 to 5.1 KB gzipped; the grid editor's load from 240.7 to 157.6 KB.
+
 - Add `av-grid@2.14.1` (or later; see "av-grid asks" below).
 - `theme.css`: the `--p-*` variables per `body.vscode-light / vscode-dark / vscode-high-contrast`, a visible focus
   outline from `--vscode-contrastActiveBorder` (R6, fixes B13).
@@ -129,6 +134,11 @@ Refactorings **F** and **G**:
 The vanilla grid editor (`*.grid.json`, `*.grid.csv`): toolbar, search, row count, filter bar, CSV options, Edit
 Columns, copy and save-as menus, saves grouped per action. Fixes B9–B12, B14, B17, B18 and B21 where they remain.
 
+Found in EPIC-006: check that a lazily loaded view's own CSS file loads under the webview CSP before relying on per-view
+CSS (the kit's CSS sits in the entry stylesheet today); keep the row id outside the row object if possible
+(`#intrnl-id` collides with a user column of that name); wire `blankToUndefined` and `numericTextSortValue` from
+`grid-data.ts` into av-grid's `validate` and `sortValue`.
+
 **Done when:** edit / paste / undo / outside change work on the JSON and CSV fixtures, a 100k-row file stays
 responsive, Dark+ / Light+ / High Contrast screenshots look right, and the grid editor loads no React chunk.
 
@@ -138,6 +148,8 @@ responsive, Dark+ / Light+ / High Contrast screenshots look right, and the grid 
 
 ## Phase 8 — Script UI output view, framework-free (migration steps 5–6)
 
+- `tools/dev-instance` `answer` finds every new dialog, including the date dialogs (it misses the React `input.date`
+  buttons today; found in EPIC-006).
 - The output view ignores commands it does not know instead of storing an empty item (found in EPIC-003: an old
   webview receives a newer library's `hello` and `off.console.*` this way).
 
@@ -196,12 +208,18 @@ runs and stops a demo script, all through `interactiveScript.call`.
 
 ## av-grid asks (in the av-grid repository)
 
-Found while mapping the old grid; none is a blocker (workarounds in the migration plan, §2.4):
+None is a blocker; this repository works around each one. Rechecked against av-grid 2.14.1 (`C:/projects/av-grid/src`)
+in EPIC-006 (US-022). The content-side workarounds are pure helpers in
+[`webview-ui/src/grid-data.ts`](../webview-ui/src/grid-data.ts); phase 6 wires them into the grid.
 
-- a batch "data changed" callback after paste, delete or structural changes;
-- a grid-level read-only selection (`selectionReadonly`);
-- clearing a number cell gives `undefined`, not `0` (`defaultValidate`);
-- numeric-aware sort for numbers stored as text.
+| Ask | Evidence at 2.14.1 | Workaround here |
+|---|---|---|
+| A batch "data changed" callback (`onRowsChange(rows)` or `onEditBatch`) after a paste, a range delete or a structural change | `src/options.ts` has `onEdit` per committed cell and `onAddRows` / `onDeleteRows` per operation, nothing per user action | coalesce saves in a microtask (phase 6) |
+| A grid-level read-only selection (`selectionReadonly`) | `selectColumn`, `selected`, `onSelectionChange` only (`src/options.ts`) | after the answer, `selectColumn: false` or put the old keys back in `onSelectionChange` (phase 8) |
+| Clearing a number cell gives `undefined`, not `0` | `defaultValidate` uses `Number(val)` (`src/gridUtils.ts`) | column `validate` with `blankToUndefined` (US-022 helper, phase 6) |
+| Numeric-aware sort for numbers stored as text (`localeCompare(…, { numeric: true })`) | the string comparator uses plain `localeCompare` (`src/gridUtils.ts`); `Column.sortValue` exists | `sortValue` with `numericTextSortValue` on columns that `grid-data.ts` marks `numericText` (phase 6) |
+| `VirtualList.setSearch(text)` should call `onSearch` when the list was built with it (today only the list's own search box does, so a list filtered by its caller does not narrow) | `src/view/VirtualList.ts` `setSearch` → `applyFilter` only | the kit's ComboSelect filters its own items on `input` (US-024) |
+| `csvToRecords`: an option to report malformed quotes instead of accepting them | the parser accepts an unclosed quote and a quote inside an unquoted field (`src/core/csv.ts`) | a strict-quote check before parsing in `grid-data.ts` (US-022) |
 
 ## Later
 

@@ -15,7 +15,6 @@ Overview of active and planned epics and tasks.
 
 Roadmap phases, not yet split into epics and tasks:
 
-- [ ] [Phase 5 — Webview foundation](roadmap.md#phase-5--webview-foundation-migration-steps-12)
 - [ ] [Phase 6 — Grid editor on av-grid, framework-free](roadmap.md#phase-6--grid-editor-on-av-grid-framework-free-migration-step-3)
 - [ ] [Phase 7 — Graph view, framework-free](roadmap.md#phase-7--graph-view-framework-free-migration-step-4)
 - [ ] [Phase 8 — Script UI output view, framework-free](roadmap.md#phase-8--script-ui-output-view-framework-free-migration-steps-56)

@@ -5,7 +5,8 @@ import { ViewMessage } from "../../../../../shared/ViewMessage";
 import { TModel, useModel } from "../../../common/classes/model";
 import { useComponentState } from "../OutputViewContext";
 import { SetStateAction, useCallback, useEffect } from "react";
-import { createIdColumn, getRowKey, idColumnKey, removeIdColumn, useGridColumns } from "../../useGridData";
+import { getRowKey, removeIdColumn, useGridDataWithColumns } from "../../useGridData";
+import { assignRowIds } from "../../../grid-data";
 import AVGrid from "../../../controls/AVGrid/AVGrid";
 import { OutputDialogHeader } from "../OutputDialog/OutputDialogHeader";
 import { CellFocus } from "../../../controls/AVGrid/avGridTypes";
@@ -33,12 +34,11 @@ class CommandGridInputViewModel extends TModel<CommandGridInputViewState> {
     setRows = (rows?: any[]) => {
         if (this.state.get().rowsSet) return;
 
-        const stateRows = createIdColumn(rows ?? []);
-        const maxId = stateRows.length;
+        const assigned = assignRowIds(rows ?? []);
 
         this.state.update((state) => {
-            state.rows = stateRows;
-            state.nextId = maxId;
+            state.rows = assigned.rows;
+            state.nextId = assigned.nextId;
             state.rowsSet = true;
         });
     }
@@ -59,17 +59,15 @@ class CommandGridInputViewModel extends TModel<CommandGridInputViewState> {
     };
 
     onAddRows = (count: number, insertIndex?: number) => {
-        let nextId = this.state.get().nextId;
-        const newRows = Array.from({ length: count }, () => ({
-            [idColumnKey]: (nextId++).toString(),
-        }));
+        const assigned = assignRowIds(Array.from({ length: count }, () => ({})), this.state.get().nextId);
+        const newRows = assigned.rows;
         this.state.update((s) => {
             if (insertIndex !== undefined) {
                 s.rows.splice(insertIndex, 0, ...newRows);
             } else {
                 s.rows.push(...newRows);
             }
-            s.nextId = nextId;
+            s.nextId = assigned.nextId;
         });
         return newRows;
     };
@@ -96,7 +94,7 @@ export function CommandGridInputView({item, replayMessage, updateMessage}: Reado
         model.setRows(item.data?.result);
     }, [item.data?.result, model]);
 
-    const columns = useGridColumns(item.data?.columns);
+    const columns = useGridDataWithColumns(item.data?.result, item.data?.columns).columns;
     const readonly = Boolean(item.data?.resultButton);
 
     const buttonClick = useCallback(

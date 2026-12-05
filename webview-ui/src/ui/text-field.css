@@ -1,0 +1,7 @@
+.kit-text-field-wrap { display: flex; align-items: center; gap: 4px; }
+.kit-text-field {
+    min-width: 0; flex: 1; color: var(--p-text); background: var(--p-bg);
+    border: 1px solid var(--p-border); border-radius: 2px; padding: 4px 6px;
+}
+.kit-text-field:focus-visible { outline: 2px solid var(--vscode-contrastActiveBorder); outline-offset: 1px; }
+.kit-text-field::placeholder { color: var(--p-text-muted); }

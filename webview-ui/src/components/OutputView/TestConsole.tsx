@@ -5,7 +5,6 @@ import color from "../../theme/color";
 import { FlexSpace } from "../../controls/FlexSpace";
 import { Button } from "../../controls/Button";
 import { newMessage, ViewMessage } from "../../../../shared/ViewMessage";
-import { v4 } from "uuid";
 import clsx from "clsx";
 
 const TestConsoleRoot = styled.div({
@@ -46,7 +45,7 @@ export function TestConsole() {
     const sendClick = useCallback(() => {
         const messages = JSON.parse(text) as ViewMessage[];
         messages.forEach((message) => {
-            message.commandId = message.commandId ?? v4();
+            message.commandId = message.commandId ?? crypto.randomUUID();
             window.postMessage(message, "*");
         });
     }, [text]);

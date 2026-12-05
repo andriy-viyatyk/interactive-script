@@ -1,0 +1,20 @@
+.kit-button,
+.kit-icon-button {
+    color: var(--p-text);
+    background: var(--p-bg);
+    border: 1px solid var(--p-border);
+    border-radius: 2px;
+    cursor: pointer;
+}
+
+.kit-button[data-primary] {
+    color: var(--vscode-button-foreground, var(--p-text));
+    background: var(--vscode-button-background, var(--p-accent));
+}
+
+.kit-button:focus-visible, .kit-icon-button:focus-visible {
+    outline: 2px solid var(--vscode-contrastActiveBorder);
+    outline-offset: 1px;
+}
+
+.kit-button:disabled, .kit-icon-button:disabled { opacity: 0.6; cursor: default; }

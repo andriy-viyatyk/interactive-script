@@ -82,6 +82,8 @@ jobs:
         run: node tools/repro-webview/run.mjs 02-csv.ts
       - name: Check webview grid model
         run: node tools/repro-webview/run.mjs 04-grid-model.ts
+      - name: Check webview grid data
+        run: node tools/repro-webview/run.mjs 07-grid-data.ts
       - name: Package VSIX
         run: npm run build -- --out interactive-script.vsix
       - uses: actions/upload-artifact@v4
