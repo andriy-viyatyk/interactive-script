@@ -36,4 +36,4 @@ jobs:
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages_dir: interactive-script-py/dist/
+          packages-dir: interactive-script-py/dist/

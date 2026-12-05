@@ -17,7 +17,7 @@ import {
 import { waitReady } from './ready.mjs';
 import { commandLine, isAlive, killTree, portInUse, portOwner, readState, writeState } from './state.mjs';
 import { stopInstance } from './stop.mjs';
-import { resolveVscodeExe } from './vscode-exe.mjs';
+import { resolveVscodeCli, resolveVscodeExe } from './vscode-exe.mjs';
 
 const seededSettings = {
   'workbench.startupEditor': 'none',
@@ -107,11 +107,24 @@ function printSummary(state, hostPid) {
 }
 
 export async function start(args) {
-  const { flags } = parseArgs(args, ['workspace', 'timeout']);
+  const vsixIndex = args.indexOf('--vsix');
+  if (vsixIndex !== -1 && (!args[vsixIndex + 1] || args[vsixIndex + 1].startsWith('--'))) {
+    throw new Error('--vsix requires a path');
+  }
+  const { flags } = parseArgs(args, ['workspace', 'timeout', 'vsix']);
+  if (flags.vsix === true || flags.vsix === '') {
+    throw new Error('--vsix requires a path');
+  }
+  if (flags.vsix && flags['no-extension']) {
+    throw new Error('--vsix cannot be combined with --no-extension');
+  }
   const timeoutMs = flags.timeout ? Number(flags.timeout) * 1000 : readyTimeoutMs;
 
   const existing = readState();
   if (existing && isAlive(existing.pid) && (await portInUse(existing.cdpPort))) {
+    if (flags.vsix) {
+      throw new Error('stop the dev instance before starting with --vsix');
+    }
     console.log('already running');
     const { hostPid } = await waitReady({ timeoutMs });
     printSummary(existing, hostPid);
@@ -136,11 +149,15 @@ export async function start(args) {
   }
 
   const exePath = resolveVscodeExe();
+  const vsixPath = flags.vsix ? path.resolve(flags.vsix) : undefined;
   if (flags.fresh) {
     fs.rmSync(userDataDir, { recursive: true, force: true });
     fs.rmSync(extensionsDir, { recursive: true, force: true });
   }
   fs.mkdirSync(extensionsDir, { recursive: true });
+  if (vsixPath) {
+    installVsix(exePath, vsixPath);
+  }
   if (flags.restricted) {
     // The upstream tool copies its sample workspace for Restricted Mode; here the default workspace is the repo itself.
     throw new Error('--restricted is not supported in this repo');
@@ -161,7 +178,7 @@ export async function start(args) {
     '--disable-updates',
     '--new-window',
   ];
-  if (!flags['no-extension']) {
+  if (!flags['no-extension'] && !vsixPath) {
     launchArgs.push(`--extensionDevelopmentPath=${repoRoot}`);
   }
   launchArgs.push(workspace);
@@ -177,6 +194,8 @@ export async function start(args) {
     workspace,
     restricted,
     exePath,
+    extensionMode: vsixPath ? 'vsix' : flags['no-extension'] ? 'none' : 'development',
+    vsixPath,
   };
   fs.mkdirSync(instanceDir, { recursive: true });
   writeState(state);
@@ -190,6 +209,41 @@ export async function start(args) {
     killTree(child.pid);
     await stopInstance().catch(() => undefined);
     process.exitCode = 1;
+  }
+}
+
+function installVsix(exePath, vsixPath) {
+  if (!fs.existsSync(vsixPath)) {
+    throw new Error(`VSIX file does not exist: ${vsixPath}`);
+  }
+  const cliPath = resolveVscodeCli(exePath);
+  const cliArguments = [
+    '--user-data-dir', userDataDir,
+    '--extensions-dir', extensionsDir,
+    '--install-extension', vsixPath,
+    '--force',
+  ];
+  const result = process.platform === 'win32'
+    ? spawnSync('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      '$cliArguments = ConvertFrom-Json -InputObject $env:DEV_INSTANCE_CLI_ARGUMENTS; & $env:DEV_INSTANCE_CLI_PATH @cliArguments; exit $LASTEXITCODE',
+    ], {
+      encoding: 'utf8',
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        DEV_INSTANCE_CLI_PATH: cliPath,
+        DEV_INSTANCE_CLI_ARGUMENTS: JSON.stringify(cliArguments),
+      },
+    })
+    : spawnSync(cliPath, cliArguments, { encoding: 'utf8', stdio: 'inherit' });
+  if (result.error) {
+    throw new Error(`VS Code CLI failed to start: ${result.error.message}`);
+  }
+  if (result.status !== 0) {
+    throw new Error(`VS Code CLI install failed with exit status ${result.status}`);
   }
 }
 

@@ -7,8 +7,15 @@ if (process.env.LEGACY_SHIM) process.env.PATH = path.join(__dirname, "shim") + p
 
 process.env.PYTHONPATH = [path.resolve(__dirname, "../../interactive-script-py"), path.join(__dirname, "pystub")].join(path.delimiter);
 process.on("uncaughtException", (e) => console.log("  [UNCAUGHT in extension host] " + e.code + " " + e.message));
-const file = path.resolve(process.argv[2]);
-const timeout = Number(process.argv[3] || 20000);
+const usage = "Usage: node tools/repro/e2e.js <script> [timeoutMs]";
+const args = process.argv.slice(2);
+const timeout = args.length === 2 ? Number(args[1]) : 20000;
+if (args.length < 1 || args.length > 2 || !args[0] ||
+    (args.length === 2 && (!Number.isFinite(timeout) || !Number.isInteger(timeout) || timeout <= 0))) {
+  console.error(usage);
+  process.exit(2);
+}
+const file = path.resolve(args[0]);
 const view = fakeView();
 const rp = new RunningProcess(view, () => {});
 const show = (m) => {
@@ -18,13 +25,25 @@ const show = (m) => {
   }
   return `${m.command} ${JSON.stringify(m.data)?.slice(0, 100)}`;
 };
-const t = setTimeout(() => { console.log("TIMEOUT"); finish(); }, timeout);
+const t = setTimeout(() => { console.log("TIMEOUT"); finish(1); }, timeout);
 let printed = 0;
-function finish() {
+let finished = false;
+function finish(code = 0) {
+  if (finished) return;
+  finished = true;
   clearTimeout(t);
-  view.messages.slice(printed).forEach((m) => console.log("  " + show(m)));
-  if (rp.unprocessedLine) console.log("  [never processed]: " + JSON.stringify(rp.unprocessedLine.slice(0, 300)));
-  process.exit(0);
+  const flushAndExit = () => {
+    view.messages.slice(printed).forEach((m) => console.log("  " + show(m)));
+    if (rp.unprocessedLine) console.log("  [never processed]: " + JSON.stringify(rp.unprocessedLine.slice(0, 300)));
+    process.exit(code);
+  };
+  if (code !== 0) {
+    rp.stop();
+    // Allow the process-tree kill and its close events to run, but keep timeout cleanup bounded.
+    setTimeout(flushAndExit, 750);
+  } else {
+    flushAndExit();
+  }
 }
 const orig = view.messageToOutput;
 const BUSY = Number(process.env.BUSY || 0);

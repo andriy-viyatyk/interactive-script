@@ -1,0 +1,91 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            webview-ui/package-lock.json
+            interactive-script-js/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install root dependencies
+        run: npm ci
+      - name: Install webview dependencies
+        working-directory: webview-ui
+        run: npm ci
+      - name: Install JS library dependencies
+        working-directory: interactive-script-js
+        run: npm ci
+      - name: Compile extension
+        run: npm run compile
+      - name: Build webview
+        working-directory: webview-ui
+        run: npm run build
+      - name: Lint webview
+        working-directory: webview-ui
+        run: npm run lint
+      - name: Build JS library
+        working-directory: interactive-script-js
+        run: npm run build
+      - name: Install local JS library for repros
+        shell: bash
+        run: npm install --prefix tools/repro --no-save --no-package-lock "$(cygpath -m "$PWD/interactive-script-js")"
+      - name: Check JS import and lifetime
+        run: node tools/repro/js-lifetime.mjs
+      - name: Install Python build frontend
+        run: python -m pip install build
+      - name: Build Python package
+        working-directory: interactive-script-py
+        run: python -m build
+      - name: Install wheel and import
+        shell: pwsh
+        run: |
+          python -m venv "$env:RUNNER_TEMP/interactive-script-wheel"
+          $wheel = @(Get-ChildItem interactive-script-py/dist/*.whl)
+          if ($wheel.Count -ne 1) { throw 'Expected exactly one wheel' }
+          & "$env:RUNNER_TEMP/interactive-script-wheel/Scripts/python.exe" -m pip install $wheel[0].FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP/interactive-script-wheel/Scripts/python.exe" -c "import interactive_script_py; print(interactive_script_py.__file__)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check protocol versions
+        run: node tools/protocol-check.mjs
+      - name: Restore PowerShell parity baseline
+        shell: bash
+        run: |
+          mkdir -p tools/repro/.compat && git show 211be90:powershell_demo/interactive-script-ps.ps1 > tools/repro/.compat/interactive-script-ps-head.ps1
+      - name: Check PowerShell wire parity
+        run: node tools/repro/ps-parity/ps-parity.mjs
+      - name: Check headless extension fixtures
+        run: node tools/repro/ci.mjs
+      - name: Check webview CSV behavior
+        run: node tools/repro-webview/run.mjs 02-csv.ts
+      - name: Check webview grid model
+        run: node tools/repro-webview/run.mjs 04-grid-model.ts
+      - name: Package VSIX
+        run: npm run build -- --out interactive-script.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: interactive-script-vsix
+          path: interactive-script.vsix
+          if-no-files-found: error

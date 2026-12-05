@@ -46,10 +46,15 @@ tools/repro/, tools/repro-webview/   repro scripts from the 2026-12 review
 ## Commands
 
 ```bash
-npm run compile                    # extension → out/
+npm run compile                    # tsc emit to out/src, out/shared and out/shared_internal, plus out/extension.js
+                                       # bundle (vscode external; Node 16 target)
+npm run compile:production         # tsc emit plus minified production bundle for packaging
+npm start                          # watch tsc output
+npm run watch:bundle               # rebuild the bundle as source changes (use with npm start)
 cd webview-ui && npm run build     # webview → media/ (tsc -b + vite build)
 cd webview-ui && npm run lint      # eslint for the webview
-npm run build                      # package the VSIX (vsce)
+npm run build                      # package the VSIX (@vscode/vsce, without dependency discovery)
+npx vsce ls --no-dependencies     # inspect the files selected for the VSIX
 ```
 
 ## Verifying changes
@@ -63,14 +68,39 @@ change by running it:
 
   ```bash
   node tools/dev-instance/index.mjs start            # [--workspace <dir>] [--fresh]
+  node tools/dev-instance/index.mjs start --fresh --vsix <path>  # run the installed VSIX in the isolated profile
   node tools/dev-instance/index.mjs screenshot out.png
   node tools/dev-instance/index.mjs eval '<js>'      # in the workbench page
   node tools/dev-instance/index.mjs eval --list      # CDP targets; webviews are iframe targets
   node tools/dev-instance/index.mjs eval --target vscode-webview '<js>'
-  node tools/dev-instance/index.mjs logs | restart [--build] | status | stop
+  node tools/dev-instance/index.mjs logs | restart [--build] | restart --hard [--build] | status | stop
+  node tools/dev-instance/index.mjs open <file>
+  node tools/dev-instance/index.mjs run <file> [--separate]
+  node tools/dev-instance/index.mjs panel [--separate <file>] [--tail <N>] [--json]
+  node tools/dev-instance/index.mjs answer --button <label> [--text <text>] [--check <label>=<on|off>] [--radio <label>] [--record <cell-text>] [--separate <file>]
+  node tools/dev-instance/index.mjs script-stop [--separate <file>]
+  node tools/dev-instance/index.mjs exthost-eval '<js>' [--json]
   ```
+  Commands that act wait for their observable effect; `--timeout <seconds>` bounds the wait (default 20). Exit codes
+  are 0 success, 1 failure or timeout, 2 usage. `panel` scrolls the virtualized list to read rendered rows (one row per
+  output item, which can span several lines); `--tail N` reads the last N rows. Select a separate panel with its
+  script file path. Quote labels and text for your shell.
 
-  Default ports 9343 (CDP) / 9344 (extension-host inspector). Parallel agents use their own instance:
+  `answer` waits for the dialog to appear, so a demo can be driven as `run`, then one `answer` per dialog. The
+  instance passes its environment to scripts: start it with `PYTHONPATH=<repo>/interactive-script-py` to run the
+  Python demos against the local library; the JS demos import the built local library linked into `demo/node_modules`
+  (`npm install --no-save ../interactive-script-js` in `demo/`).
+
+  `exthost-eval` executes code in the extension host with `vscode` bound to this extension's API (found by package
+  identity, so it works for the development host and an installed VSIX; `undefined` until the extension is active).
+  The repros `tools/repro/grid-*.js`, `view-toggle.js` and `window-grid-twice.js` are evaluated this way.
+  `tools/repro/e2e.js` accepts only a script and optional timeout; use environment variables for fixture input.
+
+  Default ports 9343 (CDP) / 9344 (extension-host inspector). Installed-VSIX mode installs the absolute package path
+  into the isolated extensions directory with the matching VS Code CLI and omits `--extensionDevelopmentPath`.
+  Stop a running instance before requesting `--vsix`; `restart --hard` retains the installed mode and VSIX path.
+  `--build` recompiles source but does not rebuild or reinstall an existing VSIX. Paths with spaces are supported.
+  Parallel agents use their own instance:
   `DEV_INSTANCE=<name> DEV_CDP_PORT=<port> DEV_INSPECT_PORT=<port>`. Always `stop` the instance when done.
 - **Repro scripts** in `tools/repro/` and `tools/repro-webview/` (see the review reports for how each is run). A fix
   for a reviewed bug is done when its repro passes.
@@ -155,9 +185,17 @@ Completing an epic: the same for all its tasks, then move the epic block to [epi
 ## Releases
 
 The extension, the npm library and the PyPI library have separate versions. The extension version is in
-`package.json`; `-dev` marks an unreleased version. Release workflows use `ext-v*`, `js-v*` and `py-v*` tags for the
-extension, npm library and PyPI library respectively. The user releases once at the end of the roadmap; do not create
-intermediate releases. Releasing and publishing is always the user's decision.
+`package.json`; `-dev` marks an unreleased version. Extension tags (`ext-v*`) run CI and produce a VSIX artifact;
+`publish-js.yml` publishes the JS library on `js-v*` tags, and `publish-python.yml` publishes the Python library on
+`py-v*` tags or manual dispatch. The user releases once at the end of the roadmap; do not create intermediate
+releases. Releasing and publishing is always the user's decision.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push, pull request and manual dispatch using `windows-latest`. It installs
+the root, webview and JS dependencies with `npm ci`, compiles the extension, builds and lints the webview, builds the
+JS and Python packages, runs the protocol and headless repro checks, and uploads the VSIX as an artifact. CI never
+publishes. Publishing is restricted to the package-tag and Python manual-dispatch triggers described above.
 
 ## Coding standards
 

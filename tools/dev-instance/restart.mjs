@@ -29,8 +29,22 @@ async function reloadViaCtrlR(client) {
 export async function restart(args) {
   const { flags } = parseArgs(args);
   if (flags.hard) {
+    const previousState = readState();
     await stopInstance();
-    await start(flags.build ? ['--build'] : []);
+    const startArguments = [];
+    if (flags.build) {
+      startArguments.push('--build');
+    }
+    if (previousState?.workspace) {
+      startArguments.push('--workspace', previousState.workspace);
+    }
+    if (previousState?.vsixPath) {
+      startArguments.push('--vsix', previousState.vsixPath);
+    }
+    if (previousState?.extensionMode === 'none') {
+      startArguments.push('--no-extension');
+    }
+    await start(startArguments);
     return;
   }
   if (!readState()) {

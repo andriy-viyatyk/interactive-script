@@ -11,8 +11,8 @@ jobs:
         with:
           node-version: 20
           registry-url: https://registry.npmjs.org/
-      - run: npm install
-      - run: npm install
+      - run: npm ci
+      - run: npm ci
         working-directory: interactive-script-js
       - run: npm run build
         working-directory: interactive-script-js

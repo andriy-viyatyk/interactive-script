@@ -1,15 +1,28 @@
-// (ext host) calls the extension's own handleWindowGridCommand twice with the same title,
-// exactly as two ui.window.showGrid({ title: "Report", data }) calls from a script would.
+// Run tools/repro/window-grid-twice-fixture.js (`index.mjs run`) first, which issues two actual ui.window.showGrid calls.
 (async () => {
-  const mod = (s) => require.cache[Object.keys(require.cache).find((k) => k.split(String.fromCharCode(92)).join("/").endsWith(s))].exports;
-  const cc = mod("utils/common-commands.js");
-  const m = require.cache[Object.keys(require.cache).find((k) => k.endsWith("extension.js") && k.includes("interactive-script"))];
-  const vscode = m.require("vscode");
-  await cc.handleWindowGridCommand({ command: "window.grid", commandId: "1", data: { title: "Report", data: [{ run: 1 }] } });
-  await new Promise((r) => setTimeout(r, 1500));
-  await cc.handleWindowGridCommand({ command: "window.grid", commandId: "2", data: { title: "Report", data: [{ run: 2 }] } });
-  await new Promise((r) => setTimeout(r, 1500));
-  const doc = vscode.workspace.textDocuments.find((d) => d.uri.toString() === "untitled:Report.grid.json");
-  let valid = true; try { JSON.parse(doc.getText()); } catch { valid = false; }
-  return { text: doc.getText(), validJson: valid };
+  // `vscode` is bound by `node tools/dev-instance/index.mjs exthost-eval` to this extension's API.
+  if (!vscode) throw new Error("Interactive Script is not activated; run a script or show the Script UI view first");
+  const extensionVscode = vscode;
+  const deadline = Date.now() + 10000;
+  let documents = [];
+  while (Date.now() < deadline) {
+    documents = extensionVscode.workspace.textDocuments.filter((document) =>
+      document.uri.scheme === "untitled" && /^Report(?:-\d+)?\.grid\.json$/.test(document.uri.path.split("/").pop())
+    );
+    if (documents.length === 2) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  const results = documents.map((document) => ({
+    uri: document.uri.toString(),
+    text: document.getText(),
+    data: JSON.parse(document.getText()),
+  }));
+  if (results.length !== 2) {
+    throw new Error(`expected two Report documents, found ${results.length}`);
+  }
+  const rows = results.map((result) => result.data[0]?.run).sort();
+  if (rows[0] !== 1 || rows[1] !== 2) {
+    throw new Error("Report documents do not contain distinct run rows");
+  }
+  return results;
 })()

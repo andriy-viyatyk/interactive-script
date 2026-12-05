@@ -78,3 +78,23 @@ export async function evalInExtHost(inspectPort, expression) {
     client.close();
   }
 }
+
+/** Inspector evaluation with the options needed by tool commands and explicit exception reporting. */
+export async function evalInExtHostDetailed(inspectPort, expression, timeoutMs = 10_000) {
+  const targets = await listTargets(inspectPort, timeoutMs);
+  const nodes = targets.filter((t) => t.type === 'node' && t.webSocketDebuggerUrl);
+  if (nodes.length !== 1) throw new Error(nodes.length ? 'ambiguous extension host inspector targets' : 'no extension host inspector target');
+  const client = await connect(nodes[0].webSocketDebuggerUrl, timeoutMs);
+  try {
+    const r = await client.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+      includeCommandLineAPI: true,
+    }, timeoutMs);
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text ?? 'extension-host evaluation failed');
+    return r.result;
+  } finally {
+    client.close();
+  }
+}

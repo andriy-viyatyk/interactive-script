@@ -62,8 +62,9 @@ Small, local fixes in the current code. No migration work.
 - `engines.vscode` → `^1.74` (activation events are inferred from 1.74 on), or list the `onView` / `onCustomEditor`
   events explicitly.
 - `.vscodeignore`: `**/*.map`, `shared_internal/`.
-- Workflows: separate tags per package (`ext-v*`, `js-v*`, `py-v*`) so an extension release does not try to republish
-  unchanged libraries; pick OIDC trusted publishing for PyPI and drop the password token.
+- Workflows: extension tags (`ext-v*`) produce a CI VSIX artifact; `js-v*` and `py-v*` publish their respective
+  libraries, so an extension release does not republish unchanged libraries. Pick OIDC trusted publishing for PyPI
+  and drop the password token.
 - README: the `ts-node` and PowerShell 7 prerequisites (until phase 2 removes them).
 
 **Done when:** every listed repro passes, the demos in `demo/`, `python_demo/` and `powershell_demo/` run in the test

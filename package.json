@@ -16,8 +16,7 @@
     "categories": [
         "Other"
     ],
-    "activationEvents": [],
-    "main": "./out/src/extension.js",
+    "main": "./out/extension.js",
     "contributes": {
         "customEditors": [
             {
@@ -228,16 +227,19 @@
         }
     },
     "scripts": {
-        "vscode:prepublish": "tsc -p ./",
-        "compile": "tsc -p ./",
+        "vscode:prepublish": "npm run compile:production",
+        "compile": "tsc -p ./ && node tools/esbuild.mjs",
+        "compile:production": "tsc -p ./ && node tools/esbuild.mjs --production",
         "start": "tsc -watch -p ./",
-        "build": "vsce package"
+        "watch:bundle": "node tools/esbuild.mjs --watch",
+        "build": "vsce package --no-dependencies"
     },
     "devDependencies": {
         "@types/node": "^18.0.0",
         "@types/vscode": "1.74.0",
         "typescript": "^5.0.0",
-        "vsce": "^2.15.0"
+        "@vscode/vsce": "2.32.0",
+        "esbuild": "0.24.2"
     },
     "keywords": [
         "interactive",
@@ -256,7 +258,6 @@
     ],
     "license": "ISC",
     "dependencies": {
-        "anser": "^2.3.2",
-        "uuid": "^11.1.0"
+        "anser": "^2.3.2"
     }
 }

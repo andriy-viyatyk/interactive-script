@@ -12,6 +12,9 @@
     ],
     "author": "Andriy Viyatyk",
     "license": "ISC",
+    "engines": {
+        "node": ">=16"
+    },
     "repository": {
         "type": "git",
         "url": "https://github.com/andriy-viyatyk/interactive-script"
@@ -29,8 +32,5 @@
         "javascript",
         "console",
         "component"
-    ],
-    "dependencies": {
-        "uuid": "^11.1.0"
-    }
+    ]
 }

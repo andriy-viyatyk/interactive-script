@@ -1,8 +1,7 @@
 import * as vscode from "vscode";
 import * as path from "path";
 import * as fs from "fs";
-import { randomBytes } from "crypto";
-import { v4 } from "uuid";
+import { randomBytes, randomUUID } from "crypto";
 
 import { WebViewInput, WebViewType } from "../../shared/types";
 import { Subscription } from "../utils/events";
@@ -28,7 +27,7 @@ export interface ViewPanel {
 export class BaseView {
     context: vscode.ExtensionContext;
     type: WebViewType;
-    id: string = v4();
+    id: string = randomUUID();
     panel: ViewPanel | undefined;
     isBottomPanel = false;
 

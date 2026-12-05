@@ -65,3 +65,16 @@ export function resolveVscodeExe() {
   }
   throw new Error(`VS Code executable not found. Set VSCODE_EXECUTABLE. Tried:\n  ${tried.join('\n  ')}`);
 }
+
+export function resolveVscodeCli(exePath) {
+  const candidates = process.platform === 'win32'
+    ? [path.join(path.dirname(exePath), 'bin', 'code.cmd')]
+    : process.platform === 'darwin'
+      ? [path.resolve(path.dirname(exePath), '..', 'Resources', 'app', 'bin', 'code')]
+      : [path.join(path.dirname(exePath), 'bin', 'code'), exePath];
+  const cliPath = candidates.find(candidate => fs.existsSync(candidate));
+  if (!cliPath) {
+    throw new Error(`VS Code CLI was not found beside ${exePath}. Expected ${candidates[0]}`);
+  }
+  return cliPath;
+}

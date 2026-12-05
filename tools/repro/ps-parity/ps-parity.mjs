@@ -52,12 +52,30 @@ console.log(`old: ${a.commands.length} commands, exit ${a.code}; new: ${b.comman
 if (a.err.trim()) console.log("old stderr:\n" + a.err.trim());
 if (b.err.trim()) console.log("new stderr:\n" + b.err.trim());
 if (a.other.join("\n") !== b.other.join("\n")) console.log("plain output differs:\n old: " + JSON.stringify(a.other) + "\n new: " + JSON.stringify(b.other));
-let diffs = 0;
-for (let i = 0; i < Math.max(a.commands.length, b.commands.length); i++) {
-    if (a.commands[i] !== b.commands[i]) {
-        diffs++;
-        console.log(`#${i}\n old: ${a.commands[i]}\n new: ${b.commands[i]}`);
-    }
+/**
+ * The one intended difference (see tools/repro/compat/README.md): the old file sent a single checkbox item as a bare
+ * object, the current one sends a one-element array. Any other difference fails.
+ */
+function isExpectedDifference(oldLine, newLine) {
+    if (!oldLine || !newLine) return false;
+    const oldCommand = JSON.parse(oldLine), newCommand = JSON.parse(newLine);
+    const oldItems = oldCommand.data?.items, newItems = newCommand.data?.items;
+    if (oldCommand.command !== "input.checkboxes" || newCommand.command !== "input.checkboxes") return false;
+    if (Array.isArray(oldItems) || !oldItems || !Array.isArray(newItems) || newItems.length !== 1) return false;
+    const oldWithArrayItems = JSON.stringify(canonical({ ...oldCommand, data: { ...oldCommand.data, items: [oldItems] } }));
+    return oldWithArrayItems === newLine;
 }
-console.log(diffs ? `${diffs} differing commands` : "identical command streams");
+
+let diffs = 0, expected = 0;
+for (let i = 0; i < Math.max(a.commands.length, b.commands.length); i++) {
+    if (a.commands[i] === b.commands[i]) continue;
+    if (isExpectedDifference(a.commands[i], b.commands[i])) {
+        expected++;
+        continue;
+    }
+    diffs++;
+    console.log(`#${i}\n old: ${a.commands[i]}\n new: ${b.commands[i]}`);
+}
+if (expected) console.log(`${expected} expected difference(s): single checkbox item sent as a one-element array`);
+console.log(diffs ? `${diffs} differing commands` : "no unexpected differences");
 process.exitCode = diffs || a.code !== 0 || b.code !== 0 ? 1 : 0;

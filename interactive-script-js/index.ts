@@ -1,4 +1,6 @@
 import commands from "../shared/commands";
+import { randomUUID } from "crypto";
+import { setRandomUUIDFallback } from "../shared/randomUUID";
 import { isUiText, UiText } from "../shared/ViewMessage";
 import { ConfirmCommand, ConfirmData } from "../shared/commands/input-confirm";
 import { GridData } from "../shared/commands/output-grid";
@@ -32,6 +34,8 @@ import { FileShowOpenCommand, FileShowOpenData } from "../shared/commands/file-s
 import { FileShowSaveCommand, FileShowSaveData } from "../shared/commands/file-showSave";
 import { FileShowOpenFolderCommand, FileShowOpenFolderData } from "../shared/commands/file-showOpenFolder";
 import { InputGridCommand, InputGridData } from "../shared/commands/input-grid";
+
+setRandomUUIDFallback(randomUUID);
 
 const ui = {
     ping: () => responseHandler.send(commands.ping()),

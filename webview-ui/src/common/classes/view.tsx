@@ -1,5 +1,4 @@
 /* eslint-disable no-use-before-define */
-/* eslint-disable @typescript-eslint/no-empty-interface */
 import React, { ReactElement } from "react";
 import styled from "@emotion/styled";
 import clsx from "clsx";
@@ -17,36 +16,36 @@ export interface ViewProps<M extends TModel<T>, T = any>
 export type ViewPropsRO<M extends TModel<T>, T = any> = Readonly<ViewProps<M, T>>;
 
 export interface IViewData<M extends TModel<T>, T = any> {
-    viewId: Symbol;
+    viewId: symbol;
     model: M;
 }
 
-export interface IDialogViewData<
+export type IDialogViewData<
     M extends TDialogModel<T> = TDialogModel,
     T = any
-> extends IViewData<M, T> {}
+> = IViewData<M, T>;
 
 export type DefaultView = React.FC<ViewProps<TModel<any>>>;
 
 interface IViewRegistration<T extends DefaultView = DefaultView> {
-    viewId: Symbol;
+    viewId: symbol;
     Component: T;
 }
 
-const views: Map<Symbol, IViewRegistration> = new Map<
-    Symbol,
+const views: Map<symbol, IViewRegistration> = new Map<
+    symbol,
     IViewRegistration
 >();
 
 const registerView = <T extends DefaultView = DefaultView>(
-    viewId: Symbol,
+    viewId: symbol,
     // eslint-disable-next-line @typescript-eslint/no-shadow
     View: T
 ) => {
     views.set(viewId, { viewId, Component: View });
 };
 
-const renderView = (viewId: Symbol, props: ViewProps<any>): ReactElement | null => {
+const renderView = (viewId: symbol, props: ViewProps<any>): ReactElement | null => {
     if (!views.has(viewId)) {
         throw new Error(`View "${viewId.toString()}" not registered.`);
     }

@@ -8,6 +8,8 @@ The React webview (`webview-ui/`) was reviewed separately. I only read the messa
 
 All repro files are in `tools/repro/`. No project source file was changed.
 
+`e2e.js` exits 1 on timeout and 2 on usage errors; `vs.mjs` and `exthost.mjs` are compatibility wrappers around `tools/dev-instance/`.
+
 - `harness.js` loads the **compiled extension code** (`out/src/code-runner/RunningProcess.js`, `out/src/utils/events.js`)
   with a stub `vscode` module. The repros therefore run the real parsing, spawning and kill code against real child
   processes, outside VS Code.

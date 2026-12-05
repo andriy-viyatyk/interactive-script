@@ -4,6 +4,9 @@ const Module = require("module");
 const path = require("path");
 const ROOT = path.resolve(__dirname, "../..");
 
+require(path.join(ROOT, "out/shared/randomUUID.js"))
+  .setRandomUUIDFallback(require("crypto").randomUUID);
+
 const calls = { setContext: [], errors: [] };
 const config = {};
 const vscodeStub = {

@@ -1,4 +1,4 @@
-import { v4 } from "uuid";
+import { randomUUID } from "./randomUUID";
 
 export type Command =
     | "hello"
@@ -59,7 +59,7 @@ export function newMessage<T, C extends string = Command>(
 ): ViewMessage<T, C> {
     return {
         command,
-        commandId: commandId || v4(),
+        commandId: commandId || randomUUID(),
         data,
         isEvent
     };

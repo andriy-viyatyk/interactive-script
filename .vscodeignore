@@ -27,3 +27,7 @@ doc/**
 CLAUDE.md
 AGENTS.md
 .claude/**
+out/src/**
+out/shared/**
+out/shared_internal/**
+node_modules/**

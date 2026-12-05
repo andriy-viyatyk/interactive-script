@@ -2,6 +2,31 @@
 
 Completed epics, newest first.
 
+## EPIC-004 — [Tooling and CI (roadmap phase 4)](EPIC-004.md)
+
+**Completed 2026-12-05.** Planned and implemented by Codex (plans on Terra, implementation on Luna); led, reviewed and
+verified by Claude. No version bumps, no release, nothing pushed.
+
+- [x] [US-016: Repro and test-instance tooling](../tasks/US-016-repro-tooling/README.md) — `e2e.js` exits 1 on
+  timeout (and stops the child) and 2 on usage errors; `tools/dev-instance/index.mjs` gains `open`, `run [--separate]`,
+  `panel [--tail N] [--json]`, `answer` (buttons, contenteditable text, checkboxes, radio, select-record),
+  `script-stop` and `exthost-eval`, each waiting for its effect; `vs.mjs` / `exthost.mjs` are wrappers. The JS,
+  Python and PowerShell demos were driven end to end with them.
+- [x] [US-017: Packaging: `@vscode/vsce`, esbuild bundle, no `uuid`](../tasks/US-017-bundle-and-vsce/README.md) —
+  one `out/extension.js` bundle (Node 16 target), `@vscode/vsce` 2.32 with `--no-dependencies`, no `activationEvents`;
+  `uuid` replaced by `crypto.randomUUID()` (`shared/randomUUID.ts` with a Node fallback registered by the host and
+  the JS library); VSIX 280 files / 492 KB → 26 files / 350 KB; the installed VSIX runs all three demos;
+  `start --vsix` installs a VSIX into the isolated profile.
+- [x] [US-018: CI workflow](../tasks/US-018-ci-workflow/README.md) — `.github/workflows/ci.yml` on every push, PR and
+  manual dispatch (`windows-latest`, Node 24): `npm ci` ×3, compile, webview build and lint (the 7 `view.tsx` errors
+  fixed, type-only), JS and Python builds, protocol check, `js-lifetime.mjs`, `ps-parity.mjs`, `tools/repro/ci.mjs`,
+  two webview repros, VSIX artifact; never publishes. `build-extension.yml` removed; publishers use `npm ci`.
+
+Verified by running every CI step locally in order, `actionlint`, the compat fixtures (npm/PyPI 1.0.7, PowerShell
+1.0.1), the ported extension-host repros against the installed bundle, and the demos in the isolated VS Code test
+instance (each task's "Verification" section). Left open: the epic's "Found, not in scope" (select-record untested,
+stale `.jslib` → backlog, `@vscode/vsce` 3.x → backlog, first real CI run after the push).
+
 ## EPIC-003 — [Protocol and libraries (roadmap phase 3)](EPIC-003.md)
 
 **Completed 2026-12-05.** Planned and implemented by Codex (plans on Terra, implementation on Luna); led, reviewed and
